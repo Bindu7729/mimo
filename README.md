@@ -17,6 +17,8 @@ Every chart, every album, every artist. Free, zero ads, no subscription, and no 
 [![Capacitor Android](https://img.shields.io/badge/Android-Capacitor_8-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://capacitorjs.com/)
 [![Zustand](https://img.shields.io/badge/State-Zustand_5-443e38?style=for-the-badge&logo=redux&logoColor=white)](https://github.com/pmndrs/zustand)
 [![Supabase](https://img.shields.io/badge/Realtime-Supabase-3ECF8E?style=for-the-badge&logo=supabase&logoColor=white)](https://supabase.com/)
+[![CI](https://github.com/Bindu7729/mimo/actions/workflows/ci.yml/badge.svg)](https://github.com/Bindu7729/mimo/actions/workflows/ci.yml)
+[![Tests](https://img.shields.io/badge/Vitest-Passing-brightgreen?style=for-the-badge&logo=vitest&logoColor=white)](https://vitest.dev/)
 
 <br/>
 
@@ -283,6 +285,29 @@ npm run apk
 Native source code: [`android/app/src/main/java/com/mimo/music/`](android/app/src/main/java/com/mimo/music/)
 
 </details>
+
+<br/>
+
+## 🧪 Automated Testing
+
+Mimo Music includes a comprehensive unit test suite powered by **Vitest**:
+
+```bash
+# Run all unit tests
+npm test
+
+# Run tests in watch mode
+npx vitest
+```
+
+**Test Coverage Highlights:**
+- **Lyrics & Subtitles:** TTML parsing, word-level span timing synchronization, and fuzzy duration matching.
+- **Color Extraction:** Vivid cover accent extraction and contrast safety algorithms.
+- **Transliteration:** Indic script phonetic normalization (Telugu, Tamil, Hindi, Kannada, Malayalam).
+- **Recommendation Engine:** Personalized *For You* feed mixing, deduplication, and artist ranking.
+- **Audio Synchronization:** Real-time party mode with NTP-style clock drift filtering and room code validation.
+- **Queue & Playback:** Zustand state machine managing play next, custom reordering, shuffle, repeat, and sleep timers.
+- **Data Integrity:** Lossless library backup export, XSS payload filtering, and credential sanitization.
 
 <br/>
 
