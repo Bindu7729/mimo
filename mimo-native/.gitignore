@@ -1,0 +1,9 @@
+.gradle/
+.kotlin/
+build/
+local.properties
+.idea/
+*.iml
+mimo-release.jks
+keystore.properties
+*.apk
