@@ -12,6 +12,10 @@
 
 <br/>
 
+[![Live Demo](https://img.shields.io/badge/Live_Demo-mimo--ten--tau.vercel.app-000000?style=for-the-badge&logo=vercel&logoColor=white)](https://mimo-ten-tau.vercel.app)
+
+<br/>
+
 ![Next.js](https://img.shields.io/badge/Next.js-16-191614?style=for-the-badge&logo=nextdotjs&logoColor=f5efe6)
 ![React](https://img.shields.io/badge/React-19-191614?style=for-the-badge&logo=react&logoColor=f5efe6)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-191614?style=for-the-badge&logo=typescript&logoColor=f5efe6)
@@ -21,7 +25,7 @@
 
 <sub>
 
-[**Features**](#-features) &nbsp;·&nbsp; [**Listen Together**](#-listen-together) &nbsp;·&nbsp; [**Quick start**](#-quick-start) &nbsp;·&nbsp; [**Android**](#-android-app) &nbsp;·&nbsp; [**How it works**](#-how-it-works) &nbsp;·&nbsp; [**Project map**](#%EF%B8%8F-project-map)
+[**Live Demo**](https://mimo-ten-tau.vercel.app) &nbsp;·&nbsp; [**Features**](#-features) &nbsp;·&nbsp; [**Listen Together**](#-listen-together) &nbsp;·&nbsp; [**Quick start**](#-quick-start) &nbsp;·&nbsp; [**Android**](#-android-app) &nbsp;·&nbsp; [**How it works**](#-how-it-works) &nbsp;·&nbsp; [**Project map**](#%EF%B8%8F-project-map)
 
 </sub>
 
