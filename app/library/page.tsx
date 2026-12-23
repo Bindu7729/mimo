@@ -7,16 +7,16 @@ import { YourMusic } from "@/components/YourMusic";
 import { Icon } from "@/components/Icon";
 import { toast } from "@/components/Swipe";
 import { LibraryGrid } from "@/components/LibraryGrid";
+import { ListeningCards } from "@/components/ListeningCards";
 import { PageHeader, PlayShuffle } from "@/components/ui";
 import { MoodPage } from "@/components/MoodPage";
+import { MOODS, type MoodId } from "@/lib/moods";
 import { canDownload, removeDownload } from "@/lib/downloads";
 import { SpotifyImport } from "@/components/SpotifyImport";
 import { useState } from "react";
 
 const TABS = [
   ["library", "Library"],
-  ["study", "Study Lofi"],
-  ["sleep", "Sleep Sounds"],
   ["downloads", "Downloads"],
   ["recent", "Recently Played"],
   ["songs", "Liked Songs"],
@@ -44,42 +44,32 @@ export default function LibraryPage() {
   [...lib.songs, ...lib.liked, ...lib.history].forEach((t) => artists.set(t.artistId, t.artist));
   lib.albums.forEach((a) => artists.set(a.artistId, a.artist));
 
+  if (tab in MOODS) return <MoodPage key={tab} id={tab as MoodId} />;
+
   return (
     <>
-      <PageHeader title="Your" hl="Library" eyebrow="Saved on this device">
-        <button
-          onClick={() => setImporting(true)}
-          className="brut label-cond flex h-11 items-center gap-2 rounded-full bg-card px-5 text-[16px]"
-        >
-          <Icon name="upload" className="size-5" />
-          Import
-        </button>
-        <button
-          onClick={create}
-          className="brut label-cond flex h-11 items-center gap-2 rounded-full bg-accent px-5 text-[16px] text-paper"
-        >
-          <Icon name="plus" className="size-5" />
-          Create
-        </button>
-      </PageHeader>
-      <div className="no-scrollbar -mx-4 mb-6 flex gap-2 overflow-x-auto px-4 md:mx-0 md:px-0">
-        {TABS.map(([k, label]) => (
-          <Link prefetch={false}
-            key={k}
-            href={`/library?tab=${k}`}
-            className={`label-cond shrink-0 rounded-full px-4 py-1.5 text-[15px] ${tab === k ? "border-2 border-[var(--ink)] bg-ink text-paper" : "border-2 border-[var(--line)] text-ink/70 hover:bg-ink/[0.06]"}`}
-          >
-            {label}
-          </Link>
-        ))}
-        <Link prefetch={false} href="/party" className="label-cond flex shrink-0 items-center gap-1.5 rounded-full border-2 border-[var(--line)] px-4 py-1.5 text-[15px] text-ink/70 hover:bg-ink/[0.06]">
-          <Icon name="radio" className="size-4 text-[var(--accent)]" />
-          Listen Together
+      {tab !== "library" && (
+        <Link prefetch={false} href="/library" className="tap mb-2 hidden items-center gap-1 text-[14px] font-medium text-ink/60 hover:text-ink md:inline-flex">
+          <Icon name="left" className="size-5" /> Library
         </Link>
-      </div>
+      )}
+      <PageHeader
+        title={TABS.find(([k]) => k === tab)?.[1] ?? "Library"}
+        actions={
+          <>
+            <button onClick={() => setImporting(true)} aria-label="Import a playlist" title="Import a playlist" className="grid size-10 shrink-0 place-items-center rounded-full bg-card">
+              <Icon name="upload" className="size-5" />
+            </button>
+            <button onClick={create} aria-label="Create a playlist" title="Create a playlist" className="grid size-10 shrink-0 place-items-center rounded-full bg-card">
+              <Icon name="plus" className="size-5" />
+            </button>
+          </>
+        }
+      />
 
       {tab === "library" && (
         <>
+          <ListeningCards />
           <LibraryGrid />
           <YourMusic />
         </>
@@ -90,15 +80,13 @@ export default function LibraryPage() {
           <>
             <div className="mb-4 flex items-center gap-3">
               <PlayShuffle tracks={lib.downloads} />
-              <span className="font-mono text-xs text-ink/50">{lib.downloads.length} songs · play with no internet</span>
+              <span className="tabular-nums text-xs text-ink/50">{lib.downloads.length} songs · play with no internet</span>
             </div>
             <TrackList tracks={lib.downloads} onRemove={(i) => removeDownload(lib.downloads[i])} removeLabel="Remove Download" />
           </>
         ) : (
           <Empty>{canDownload() ? "Tap ⋯ → Download on any song to keep it in the app and play it with no internet." : "New downloads are off for now: YouTube songs play through YouTube's own player, which can't save them."}</Empty>
         ))}
-      {(tab === "study" || tab === "sleep") && <MoodPage key={tab} id={tab} />}
-
 
       {tab === "recent" &&
         (lib.history.length ? <TrackList tracks={lib.history} /> : <Empty>Songs you play show up here.</Empty>)}

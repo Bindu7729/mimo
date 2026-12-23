@@ -42,4 +42,13 @@ assert.equal(parsed[0].spans?.[0].text, "Kasukku ");
 assert.equal(parsed[0].spans?.[0].t, 23.951);
 assert.equal(parsed[0].spans?.[0].end, 25.132);
 
+{
+  const [line] = parseTtml('<p begin="1" end="3"><span begin="1" end="1.5">Why</span> <span begin="1.5" end="2">won</span><span begin="2" end="2.5">der</span></p>');
+  assert.equal(line.text, "Why wonder", "spaces between words are kept, syllables of one word stay joined");
+  assert.deepEqual(line.spans!.map((s) => s.text), ["Why ", "won", "der"]);
+}
+{
+  const duet = parseTtml('<p begin="1" end="2" ttm:agent="v2">Me</p><p begin="2" end="3" ttm:agent="v1">You</p><p begin="3" end="4">Us</p>');
+  assert.deepEqual(duet.map((l) => !!l.right), [false, true, false], "the first singer stays left, the other goes right");
+}
 console.log("lyrics ok");

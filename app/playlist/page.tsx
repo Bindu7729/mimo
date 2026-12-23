@@ -6,11 +6,12 @@ import { search } from "@/lib/api";
 import { useData } from "@/lib/useData";
 import { blobToDataUrl } from "@/lib/local";
 import { TrackList } from "@/components/TrackRow";
+import { useSongTools } from "@/components/SongTools";
 import { Icon } from "@/components/Icon";
 import { askConfirm } from "@/components/Ask";
 import { toast } from "@/components/Swipe";
 import { PlaylistCover } from "@/components/LibraryGrid";
-import { btnSecondary, PlayShuffle } from "@/components/ui";
+import { btnRound, CoverHero, PlayShuffle } from "@/components/ui";
 
 export default function PlaylistPage() {
   const params = useSearchParams();
@@ -22,49 +23,49 @@ export default function PlaylistPage() {
   const [adding, setAdding] = useState(() => !useLibrary.getState().playlists.find((x) => x.id === id)?.tracks.length);
   const [editing, setEditing] = useState(() => params.get("edit") === "1"); // Library menu → "Edit details"
 
+  const songs = useSongTools(p?.tracks ?? []);
+
   if (!p) return <p className="text-ink/50">Playlist not found.</p>;
   const minutes = Math.round(p.tracks.reduce((n, t) => n + t.duration, 0) / 60);
 
   return (
     <>
-      <div className="mb-8 flex flex-col items-center gap-6 text-center md:flex-row md:items-end md:text-left">
-        <button onClick={() => setEditing(true)} aria-label="Edit details" className="w-64 shrink-0 md:w-72">
-          <PlaylistCover p={p} className="shadow-[0_20px_60px_rgba(0,0,0,0.35)]" />
-        </button>
-        <div className="min-w-0">
-          <p className="eyebrow mb-2">Playlist</p>
-          <h1 className="display cursor-pointer break-words text-[44px] md:text-[64px]" onClick={() => setEditing(true)}>
-            {p.name}
-          </h1>
-          {p.desc && <p className="mt-1 max-w-xl text-[15px] text-ink/65">{p.desc}</p>}
-          <p className="mt-1 text-sm text-ink/50">
-            {p.tracks.length} {p.tracks.length === 1 ? "song" : "songs"}{p.tracks.length ? ` · ${minutes} min` : ""}
-          </p>
-          <div className="mt-5 flex flex-wrap items-center justify-center gap-3 md:justify-start">
-            {!!p.tracks.length && <PlayShuffle tracks={p.tracks} />}
-            <button onClick={() => setAdding(true)} className={btnSecondary}>
-              <Icon name="plus" className="size-4" /> Add
-            </button>
-            <button onClick={() => setEditing(true)} className={btnSecondary}>
-              <Icon name="pencil" className="size-4" /> Name &amp; details
-            </button>
-            <button
-              aria-label="Delete playlist"
-              className="grid size-11 place-items-center rounded-xl border-2 border-[var(--line)] text-ink/70 hover:bg-ink/[0.06]"
-              onClick={async () => {
-                if (await askConfirm(`Delete “${p.name}”?`)) {
-                  deletePlaylist(p.id);
-                  router.push("/library?tab=library");
-                }
-              }}
-            >
-              <Icon name="trash" className="size-4" />
-            </button>
-          </div>
+      <CoverHero
+        art={p.cover ?? p.tracks[0]?.art}
+        cover={
+          <button onClick={() => setEditing(true)} aria-label="Edit details" className="block w-full">
+            <PlaylistCover p={p} />
+          </button>
+        }
+        title={p.name}
+        sub={p.desc && <p className="mt-1 text-[15px] text-ink/70">{p.desc}</p>}
+        meta={`Playlist · ${p.tracks.length} ${p.tracks.length === 1 ? "song" : "songs"}${p.tracks.length ? ` · ${minutes} min` : ""}`}
+      >
+        <PlayShuffle tracks={songs.sorted}>
+          <button onClick={() => setAdding(true)} aria-label="Add songs" className={btnRound}>
+            <Icon name="plus" className="size-6" />
+          </button>
+        </PlayShuffle>
+        <div className="mt-3 flex justify-center gap-6 text-[14px] text-ink/70 md:justify-start">
+          <button onClick={() => setEditing(true)} className="tap flex items-center gap-1.5 py-1">
+            <Icon name="pencil" className="size-[18px]" /> Edit
+          </button>
+          <button
+            className="tap flex items-center gap-1.5 py-1"
+            onClick={async () => {
+              if (await askConfirm(`Delete “${p.name}”?`)) {
+                deletePlaylist(p.id);
+                router.push("/library?tab=library");
+              }
+            }}
+          >
+            <Icon name="trash" className="size-[18px]" /> Delete
+          </button>
         </div>
-      </div>
+      </CoverHero>
 
-      {!!p.tracks.length && <TrackList tracks={p.tracks} onRemove={(i) => removeFromPlaylist(p.id, i)} />}
+      {songs.tools}
+      {songs.none || (!!p.tracks.length && <TrackList tracks={songs.shown} onRemove={(i) => removeFromPlaylist(p.id, songs.at(i))} />)}
       {adding && <Finder p={p} onClose={() => setAdding(false)} />}
       {editing && <DetailsDialog p={p} onClose={() => setEditing(false)} />}
     </>
@@ -83,16 +84,16 @@ function Finder({ p, onClose }: { p: Playlist; onClose?: () => void }) {
   const inList = new Set(p.tracks.map((t) => t.id));
 
   return (
-    <section className="mt-8 border-t-2 border-dashed border-ink/15 pt-6">
+    <section className="mt-8 border-t border-ink/15 pt-6">
       <div className="mb-4 flex items-start justify-between gap-4">
-        <h2 className="display text-[28px] md:text-[34px]">Let&apos;s find something for your playlist</h2>
+        <h2 className="font-bold tracking-tight text-[20px] md:text-[24px]">Let&apos;s find something for your playlist</h2>
         {onClose && (
           <button onClick={onClose} aria-label="Close search" className="grid size-9 shrink-0 place-items-center rounded-full hover:bg-ink/[0.06]">
             <Icon name="close" className="size-5" />
           </button>
         )}
       </div>
-      <label className="mb-4 flex h-12 max-w-xl items-center gap-3 rounded-xl border-2 border-[var(--line)] bg-card px-4 focus-within:border-[var(--accent)]">
+      <label className="mb-4 flex h-12 max-w-xl items-center gap-3 rounded-xl border border-[var(--line)] bg-card px-4 focus-within:border-[var(--accent)]">
         <Icon name="search" className="size-5 text-ink/45" />
         <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search for songs" className="w-full bg-transparent text-base outline-none" />
       </label>
@@ -103,8 +104,8 @@ function Finder({ p, onClose }: { p: Playlist; onClose?: () => void }) {
         {res.data?.songs.slice(0, 12).map((t) => {
           const added = inList.has(t.id);
           return (
-            <li key={t.id} className="flex items-center gap-3 border-b-2 border-dashed border-ink/10 px-1 py-2">
-              <img src={t.art.replace("600x600", "100x100")} alt="" className="size-11 shrink-0 rounded-lg border-2 border-[var(--line)]" />
+            <li key={t.id} className="flex items-center gap-3 border-b border-ink/10 px-1 py-2">
+              <img src={t.art.replace("600x600", "100x100")} alt="" className="size-11 shrink-0 rounded-lg border border-[var(--line)]" />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[15px] font-medium">{t.title}</span>
                 <span className="block truncate text-[13px] text-ink/50">
@@ -117,7 +118,7 @@ function Finder({ p, onClose }: { p: Playlist; onClose?: () => void }) {
                   useLibrary.getState().addToPlaylist(p.id, t);
                   toast(`Added to “${p.name}”`);
                 }}
-                className="label-cond h-9 shrink-0 rounded-full border-2 border-[var(--ink)] px-4 text-[14px] hover:bg-accent hover:text-paper disabled:border-[var(--line)] disabled:text-ink/40 disabled:hover:bg-transparent"
+                className="font-semibold h-9 shrink-0 rounded-full border border-transparent px-4 text-[14px] hover:bg-ink/10 disabled:border-[var(--line)] disabled:text-ink/40 disabled:hover:bg-transparent"
               >
                 {added ? "Added" : "Add"}
               </button>
@@ -140,7 +141,7 @@ function DetailsDialog({ p, onClose }: { p: Playlist; onClose: () => void }) {
       ref={ref}
       onClose={onClose}
       onClick={(e) => e.target === e.currentTarget && ref.current?.close()}
-      className="ask brut m-auto w-[min(94vw,560px)] rounded-2xl bg-card p-0 text-ink backdrop:bg-black/50 backdrop:backdrop-blur-sm"
+      className="ask m-auto w-[min(94vw,560px)] rounded-2xl bg-card p-0 text-ink backdrop:bg-black/50 backdrop:backdrop-blur-sm"
     >
       <form
         className="p-5"
@@ -153,7 +154,7 @@ function DetailsDialog({ p, onClose }: { p: Playlist; onClose: () => void }) {
         }}
       >
         <div className="mb-4 flex items-center justify-between">
-          <p className="display text-2xl">Edit details</p>
+          <p className="font-bold tracking-tight text-2xl">Edit details</p>
           <button type="button" onClick={() => ref.current?.close()} aria-label="Close" className="grid size-9 place-items-center rounded-full hover:bg-ink/[0.06]">
             <Icon name="close" className="size-5" />
           </button>
@@ -183,7 +184,7 @@ function DetailsDialog({ p, onClose }: { p: Playlist; onClose: () => void }) {
               defaultValue={p.name}
               maxLength={80}
               aria-label="Name"
-              className="w-full rounded-xl border-2 border-[var(--line)] bg-paper px-3.5 py-2.5 text-base font-semibold outline-none focus:border-[var(--accent)]"
+              className="w-full rounded-xl border border-[var(--line)] bg-paper px-3.5 py-2.5 text-base font-semibold outline-none focus:border-[var(--accent)]"
             />
             <textarea
               name="desc"
@@ -192,7 +193,7 @@ function DetailsDialog({ p, onClose }: { p: Playlist; onClose: () => void }) {
               rows={4}
               placeholder="Add an optional description"
               aria-label="Description"
-              className="w-full flex-1 resize-none rounded-xl border-2 border-[var(--line)] bg-paper px-3.5 py-2.5 text-[15px] outline-none focus:border-[var(--accent)]"
+              className="w-full flex-1 resize-none rounded-xl border border-[var(--line)] bg-paper px-3.5 py-2.5 text-[15px] outline-none focus:border-[var(--accent)]"
             />
           </div>
         </div>
@@ -204,7 +205,7 @@ function DetailsDialog({ p, onClose }: { p: Playlist; onClose: () => void }) {
           ) : (
             <span />
           )}
-          <button type="submit" className="label-cond h-11 rounded-full border-2 border-[var(--ink)] bg-accent px-7 text-[16px] text-paper">
+          <button type="submit" className="font-semibold h-11 rounded-full border border-transparent bg-accent px-7 text-[15px] text-paper">
             Save
           </button>
         </div>

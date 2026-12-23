@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import { usePath } from "@/lib/usePath";
 import { useEffect, useState } from "react";
 import { useLibrary } from "@/lib/library";
 import { usePlayer } from "@/lib/store";
@@ -13,7 +14,7 @@ type Item = readonly [href: string, label: string, icon: IconName];
 const main: Item[] = [
   ["/search", "Search", "search"],
   ["/", "Home", "home"],
-  ["/new", "New", "grid"],
+  ["/new", "Explore", "grid"],
   ["/party", "Party", "radio"], // Listen Together (same as the phone tab)
 ];
 const library: Item[] = [
@@ -26,14 +27,14 @@ const library: Item[] = [
 ];
 const tabs: Item[] = [
   ["/", "Home", "home"],
-  ["/new", "New", "grid"],
+  ["/new", "Explore", "grid"],
   ["/library", "Library", "library"],
   ["/search", "Search", "search"],
   ["/party", "Party", "radio"], // Listen Together: one tap to start or join
 ];
 
 function useActive() {
-  const path = usePathname();
+  const path = usePath();
   const tab = useSearchParams().get("tab");
   return (href: string) => {
     const [p, q] = href.split("?tab=");
@@ -51,12 +52,12 @@ const luminance = (hex: string) => {
   });
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 };
-/** Keep accent text/icons visible: lift very dark accents on the dark theme, deepen very light ones on cream. */
+/** Keep accent text/icons visible: a near-black accent turns white on the dark theme, a near-white one black on light. */
 export const readableAccent = (hex: string, theme: string) => {
   if (!/^#[0-9a-f]{6}$/i.test(hex)) return hex;
   const l = luminance(hex);
-  if (theme === "dark" && l < 0.12) return `color-mix(in oklab, ${hex} 35%, #f5efe6)`;
-  if (theme !== "dark" && l > 0.6) return `color-mix(in oklab, ${hex} 55%, #191614)`;
+  if (theme === "dark" && l < 0.12) return "#fff";
+  if (theme !== "dark" && l > 0.6) return "#111";
   return hex;
 };
 
@@ -66,25 +67,32 @@ const MAX = 380;
 const sbWidth = (collapsed: boolean, w: number) => `${collapsed ? RAIL : w}px`;
 
 export function Boot() {
+  const router = useRouter();
+  // the pages you open from a tab: their code is fetched once things are quiet, so the first visit is quick too
+  useEffect(() => {
+    const id = setTimeout(() => ["/album", "/artist", "/playlist", "/mix", "/genre", "/liked", "/settings"].forEach((p) => router.prefetch(p)), 5000);
+    return () => clearTimeout(id);
+  }, [router]);
   const { accent, reduceMotion, reduceBlur, sidebarCollapsed, sidebarWidth, theme, themeSystem } = useLibrary((s) => s.settings);
   useEffect(() => {
     usePlayer.persist.rehydrate();
     useLibrary.persist.rehydrate();
     (window as { __mimoBooted?: boolean }).__mimoBooted = true;
-    // launch screen: leave once the app is up, but not before its whole sequence has played (~2.6s;
-    // the glint finishes at 2.65s). Reduced motion has nothing to wait for, so it leaves as soon as it can.
-    const minShow = 2650; // the launch animation always plays in full (owner's choice)
-    // Count from when the splash actually started animating, not from navigation start: a slow first load
-    // (dev compile, mobile network) can take longer than minShow, which used to cancel the whole sequence.
-    const intro = document.querySelector(".splash-frame")?.getAnimations()[0];
-    const now = Number(document.timeline.currentTime ?? performance.now());
-    const began = intro?.startTime == null ? now : Number(intro.startTime);
+    // launch screen: leave once the app is up, but not before its whole sequence has played (owner's choice). The tagline
+    // comes in last, so its own animation says when: right even if the page was slow or Android held the start back.
+    let live = true;
     let done = 0;
-    const ready = setTimeout(() => {
+    const last = document.querySelector(".splash-tag")?.getAnimations()[0];
+    const limit = new Promise((r) => setTimeout(r, 6500));
+    Promise.race([last?.finished ?? limit, limit]).then(
+      () => new Promise((r) => setTimeout(r, 200)),
+      () => {}, // the page was left meanwhile
+    ).then(() => {
+      if (!live) return;
       document.documentElement.dataset.ready = "1";
-      // after the 420ms fade, remove the splash from the page (its looping animations would otherwise run on)
-      done = window.setTimeout(() => (document.documentElement.dataset.splashDone = "1"), 600);
-    }, Math.max(0, began + minShow - now));
+      // after the 520ms exit, remove the splash from the page (its looping animations would otherwise run on)
+      done = window.setTimeout(() => (document.documentElement.dataset.splashDone = "1"), 700);
+    });
     // Another tab changed the library (e.g. pasted a YouTube key in Settings) → reload it here too.
     // Without this, this tab's next save (listening time every 10s) would overwrite it with stale data.
     const onStorage = (e: StorageEvent) => {
@@ -92,7 +100,7 @@ export function Boot() {
     };
     window.addEventListener("storage", onStorage);
     return () => {
-      clearTimeout(ready);
+      live = false;
       clearTimeout(done);
       window.removeEventListener("storage", onStorage);
     };
@@ -121,7 +129,7 @@ export function Boot() {
     html.classList.toggle("theme-dark", theme === "dark");
     html.classList.toggle("theme-editorial", theme !== "dark");
     html.dataset.theme = theme; // kept in sync with the pre-paint script in layout.tsx
-    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "dark" ? "#121110" : "#f5efe6");
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "dark" ? "#000000" : "#ffffff");
   }, [theme]);
   // --sb drives the sidebar width and the desktop player bar's left edge
   useEffect(() => {
@@ -136,7 +144,7 @@ export function Boot() {
       if (!app || !live) return;
       const syncTheme = () => {
         const dark = useLibrary.getState().settings.theme === "dark";
-        app.setTheme(dark, dark ? "#121110" : "#f5efe6");
+        app.setTheme(dark, dark ? "#000000" : "#ffffff");
       };
       syncTheme();
       unsub = useLibrary.subscribe((s, prev) => {
@@ -178,7 +186,7 @@ export function Sidebar() {
       href={href}
       title={collapsed ? label : undefined}
       aria-label={collapsed ? label : undefined}
-      className={`label-cond flex h-10 items-center gap-3 rounded-xl text-[16px] transition-colors ${collapsed ? "justify-center" : "px-3"} ${
+      className={`font-semibold flex h-10 items-center gap-3 rounded-xl text-[15px] transition-colors ${collapsed ? "justify-center" : "px-3"} ${
         active(href) ? "bg-ink text-paper" : "text-ink/70 hover:bg-ink/[0.06] hover:text-ink"
       }`}
     >
@@ -217,7 +225,7 @@ export function Sidebar() {
     <nav
       aria-label="Sidebar"
       style={{ width: "var(--sb, 240px)" }}
-      className={`relative hidden shrink-0 border-r-[2.4px] border-[var(--line)] bg-paper/70 md:block ${dragging ? "select-none" : "transition-[width] duration-200 ease-out"}`}
+      className={`relative hidden shrink-0 border-r border-[var(--line)] bg-paper/70 md:block ${dragging ? "select-none" : "transition-[width] duration-200 ease-out"}`}
     >
       <div className={`no-scrollbar flex h-full flex-col gap-0.5 overflow-y-auto overflow-x-hidden pb-4 pt-4 ${collapsed ? "px-3" : "px-4"}`}>
         <div className={`mb-5 flex items-center ${collapsed ? "flex-col gap-3" : "h-9 justify-between pl-1.5"}`}>
@@ -228,9 +236,8 @@ export function Sidebar() {
           ) : (
             <Link prefetch={false} href="/" className="flex items-center gap-2">
               <LogoMark live={playing} className="size-8 text-ink" />
-              <span className="display text-[30px]">Mimo</span>
-              <span className="label-cond -rotate-3 rounded-md border-2 border-[var(--ink)] bg-accent px-1.5 text-[11px] leading-[18px] text-paper">free</span>
-            </Link>
+              <span className="font-bold tracking-tight text-[20px]">Mimo</span>
+                          </Link>
           )}
           <button
             onClick={toggle}
@@ -245,7 +252,7 @@ export function Sidebar() {
 
         {main.map(link)}
 
-        {collapsed ? <hr className="mx-2 my-3 border-t-2 border-dashed border-ink/20" /> : <p className="eyebrow mb-1.5 mt-7 px-3">Library</p>}
+        {collapsed ? <hr className="mx-2 my-3 border-t border-ink/20" /> : <p className="text-[13px] text-ink/50 mb-1.5 mt-7 px-3">Library</p>}
         {library.map(link)}
 
         <div className="mt-auto flex flex-col gap-0.5 pt-6">
@@ -254,7 +261,7 @@ export function Sidebar() {
             href="/account"
             title={collapsed ? name || "Account" : undefined}
             aria-label={collapsed ? name || "Account" : undefined}
-            className={`label-cond flex h-11 items-center gap-3 rounded-xl text-[16px] text-ink/70 hover:bg-ink/[0.06] hover:text-ink ${collapsed ? "justify-center" : "px-3"}`}
+            className={`font-semibold flex h-11 items-center gap-3 rounded-xl text-[15px] text-ink/70 hover:bg-ink/[0.06] hover:text-ink ${collapsed ? "justify-center" : "px-3"}`}
           >
             <Avatar name={name} />
             {!collapsed && <span className="truncate">{name || "Account"}</span>}
@@ -293,27 +300,50 @@ export function Sidebar() {
 export function Avatar({ name, big }: { name: string; big?: boolean }) {
   return (
     <span
-      className={`grid shrink-0 place-items-center rounded-full border-2 border-[var(--ink)] bg-accent font-display text-paper ${big ? "size-24 border-[2.4px] text-5xl shadow-[4px_5px_0_var(--hard)]" : "size-8 text-sm"}`}
+      className={`grid shrink-0 place-items-center rounded-full border border-transparent bg-accent font-bold text-paper ${big ? "size-24 border text-5xl" : "size-8 text-sm"}`}
     >
       {name ? name[0].toUpperCase() : <Icon name="user" className={big ? "size-12" : "size-4"} />}
     </span>
   );
 }
 
+/** Phones: a floating glass pill. One highlight slides to the tab you pick; the page shows through, blurred. */
 export function TabBar() {
   const active = useActive();
+  const path = usePath();
+  const here = tabs.findIndex(([href]) => active(href));
+  // the highlight moves the moment you tap, not once the page has arrived
+  const [tapped, setTapped] = useState<{ from: string; to: number } | null>(null);
+  if (tapped && tapped.from !== path) setTapped(null); // it has arrived
+  const at = tapped?.from === path ? tapped.to : here;
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-40 [view-transition-name:tabbar] grid grid-cols-5 border-t-[2.4px] border-[var(--line)] bg-paper/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden">
-      {tabs.map(([href, label, icon]) => (
-        <Link prefetch={false}
-          key={href}
-          href={href}
-          className={`label-cond flex flex-col items-center gap-0.5 py-2 text-[12px] ${active(href) ? "text-accent" : "text-ink/55"}`}
-        >
-          <Icon name={icon} className="size-6" />
-          {label}
-        </Link>
-      ))}
-    </nav>
+    <>
+      <div aria-hidden className="fade-bottom pointer-events-none fixed inset-x-0 bottom-0 z-[39] h-[calc(var(--toast-b)+0.5rem)] md:hidden" />
+      <nav aria-label="Tabs" className="glass fixed inset-x-[19px] bottom-[var(--tab-b)] z-40 h-[62px] rounded-full p-1 md:hidden">
+        <div className="relative grid h-full grid-cols-5">
+          <span
+            aria-hidden
+            className="absolute inset-y-0 left-0 w-1/5 rounded-full bg-ink/15 transition-[transform,opacity] duration-[420ms] ease-[cubic-bezier(0.3,1.25,0.4,1)]"
+            style={{ transform: `translateX(${Math.max(0, at) * 100}%)`, opacity: at < 0 ? 0 : 1 }}
+          />
+          {tabs.map(([href, label, icon], i) => (
+            <Link
+              key={href} // the five tabs are fetched ahead (no prefetch={false} here), so they open straight away
+              href={href}
+              aria-current={i === at ? "page" : undefined}
+              onClick={() => {
+                if (i === at) return;
+                navigator.vibrate?.(8);
+                setTapped({ from: path, to: i });
+              }}
+              className={`relative flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium transition-[color,scale] duration-200 ${i === at ? "text-ink" : "text-ink/60"}`}
+            >
+              <Icon name={icon} className={`size-6 transition-transform duration-[420ms] ease-[cubic-bezier(0.3,1.6,0.4,1)] ${i === at ? "scale-110" : ""}`} />
+              {label}
+            </Link>
+          ))}
+        </div>
+      </nav>
+    </>
   );
 }

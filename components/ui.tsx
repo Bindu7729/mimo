@@ -1,133 +1,106 @@
 "use client";
 import { ProfileLink } from "./ProfileLink";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { Children, type ReactNode } from "react";
+import { useOnTouch } from "./Lazy";
 import { getAlbum, topAlbums, type Album } from "@/lib/api";
 import { useData } from "@/lib/useData";
 import { usePlayer, type Track } from "@/lib/store";
 import { Icon } from "./Icon";
-import { TrackMenu } from "./TrackRow";
+import { SongArt, TrackMenu } from "./TrackRow";
+import { PageTint } from "./PageTint";
+import { pageTint, richer, useArtColor, type RGB } from "@/lib/artColor";
 
-/** Editorial page header: mono kicker, huge Anton title with an optional rust word-block, handwritten note. */
-export function PageHeader({
-  title,
-  hl,
-  eyebrow,
-  note,
-  children,
-}: {
-  title: string;
-  hl?: string;
-  eyebrow?: string;
-  note?: string;
-  children?: ReactNode;
-}) {
+/** Page title with the profile button (phones) and optional round buttons beside it; `children` go underneath. */
+export function PageHeader({ title, actions, children }: { title: string; actions?: ReactNode; children?: ReactNode }) {
   return (
-    <header className="relative mb-8 flex flex-wrap items-end justify-between gap-4">
-      <div className="min-w-0 flex-1">
-        {eyebrow && <p className="eyebrow mb-2">{eyebrow}</p>}
-        {/* phones: the profile button sits on the title's row, lined up with its first line */}
-        <div className="flex items-start justify-between gap-3">
-        <h1 className="display min-w-0 text-[44px] md:text-[72px]">
-          {title}
-          {hl && (
-            <>
-              {" "}
-              <span className="hl">{hl}</span>
-            </>
-          )}
-        </h1>
-          <ProfileLink className="mt-1" />
-        </div>
-        {note && <p className="note mt-2 -rotate-1">{note}</p>}
+    <header className="mb-6">
+      <div className="flex min-h-10 items-center gap-2">
+        <h1 className="min-w-0 flex-1 text-[34px] font-bold leading-tight tracking-tight md:text-[40px]">{title}</h1>
+        {actions}
+        {/* the account lives in one fixed place: top right on phones, the sidebar on laptops */}
+        <ProfileLink />
       </div>
-      {/* the account lives in one fixed place: top right on phones (ProfileLink above), the sidebar on laptops */}
-      {children && <div className="flex items-center gap-3 max-md:w-full">{children}</div>}
+      {children && <div className="mt-4 flex items-center gap-3">{children}</div>}
     </header>
   );
 }
 
-/** Numbered section: "01 / KICKER" in mono (auto-counted by CSS), Anton title, optional note. */
-export function Section({
-  title,
-  href,
-  kicker,
-  note,
-  children,
-}: {
-  title: string;
-  href?: string;
-  kicker?: string;
-  note?: string;
-  children: ReactNode;
-}) {
-  const heading = (
-    <>
-      <span className="eyebrow sec-n mb-1.5 block">{kicker}</span>
-      <span className="display text-[28px] md:text-[34px]">{title}</span>
-    </>
-  );
+export function Section({ title, href, children }: { title: string; href?: string; children: ReactNode }) {
   return (
-    <section className="sec mb-12">
-      <div className="mb-4 flex items-end justify-between gap-4">
-        <h2>
-          {href ? (
-            <Link prefetch={false} href={href} className="group inline-block">
-              {heading}
-              <Icon name="right" className="-mt-1 ml-1 inline size-6 transition-transform group-hover:translate-x-1" />
-            </Link>
-          ) : (
-            heading
-          )}
-        </h2>
-        {note && <p className="note hidden rotate-[-2deg] text-right md:block">{note}</p>}
-      </div>
+    <section className="mb-10">
+      <h2 className="mb-3.5 text-[20px] font-semibold tracking-tight md:text-[24px]">
+        {href ? (
+          <Link prefetch={false} href={href} className="group inline-flex items-center gap-1">
+            {title}
+            <Icon name="right" className="size-5 text-ink/50 transition-transform group-hover:translate-x-1" />
+          </Link>
+        ) : (
+          title
+        )}
+      </h2>
       {children}
     </section>
   );
 }
 
 export function Shelf({ children }: { children: ReactNode }) {
-  // pt/pb leave room for the hard shadows and hover lift
+  const { all, wake } = useOnTouch();
+  const cards = Children.toArray(children);
   return (
-    <div className="no-scrollbar -mx-4 flex snap-x scroll-px-4 gap-5 overflow-x-auto px-4 pb-4 pt-1 md:-mx-8 md:scroll-px-8 md:px-8">{children}</div>
+    <div {...wake} className="no-scrollbar -mx-4 flex snap-x scroll-px-4 gap-3.5 overflow-x-auto px-4 md:-mx-8 md:scroll-px-8 md:px-8">{all ? cards : cards.slice(0, 8)}</div>
   );
 }
 
 export const Explicit = () => (
   <span
     aria-label="Explicit"
-    className="ml-1.5 inline-grid size-3.5 place-items-center rounded-[3px] bg-ink align-middle font-mono text-[9px] font-bold text-paper"
+    className="ml-1.5 inline-grid size-3.5 place-items-center rounded-[3px] bg-ink align-middle tabular-nums text-[9px] font-bold text-paper"
   >
     E
   </span>
 );
 
-/** Outlined album card with a hard shadow; tilts slightly on hover like a print on a desk. */
+/** Album: the cover, then its name. Nothing around it. */
 export function AlbumCard({ album }: { album: Album }) {
   const playList = usePlayer((s) => s.playList);
   return (
-    <Link prefetch={false} href={`/album?id=${album.id}`} className="group w-40 shrink-0 snap-start md:w-48">
-      <div className="brut brut-hover rounded-2xl bg-card p-2 group-hover:-rotate-1">
-        <div className="relative overflow-hidden rounded-xl">
-          <img src={album.art} alt="" loading="lazy" className="aspect-square w-full bg-ink/5 object-cover" />
-          <button
-            aria-label={`Play ${album.title}`}
-            onClick={async (e) => {
-              e.preventDefault();
-              const { tracks } = await getAlbum(album.id);
-              playList(tracks, 0);
-            }}
-            className="absolute bottom-2 right-2 grid size-10 translate-y-1 place-items-center rounded-full border-2 border-[var(--ink)] bg-accent text-paper opacity-0 shadow-[2px_3px_0_var(--hard)] transition group-hover:translate-y-0 group-hover:opacity-100 max-md:translate-y-0 max-md:opacity-100"
-          >
-            <Icon name="play" className="size-5" />
-          </button>
-        </div>
-        <div className="px-1 pb-1 pt-2.5">
-          <p className="truncate text-[14px] font-semibold leading-tight">{album.title}</p>
-          <p className="truncate text-[13px] text-ink/55">{album.artist}</p>
-        </div>
+    <Link prefetch={false} href={`/album?id=${album.id}`} className="group block w-[150px] shrink-0 snap-start md:w-48">
+      <div className="relative">
+        <img src={album.art.replace("600x600", "400x400")} alt="" loading="lazy" decoding="async" className="cover aspect-square w-full rounded-xl bg-card object-cover" />
+        {/* computers only: on a phone the cover opens the album */}
+        <button
+          aria-label={`Play ${album.title}`}
+          onClick={async (e) => {
+            e.preventDefault();
+            const { tracks } = await getAlbum(album.id);
+            playList(tracks, 0);
+          }}
+          className="absolute bottom-2 right-2 grid size-10 translate-y-1 place-items-center rounded-full bg-white text-black opacity-0 transition focus-visible:opacity-100 group-hover:translate-y-0 group-hover:opacity-100 max-md:hidden"
+        >
+          <Icon name="play" className="size-5" />
+        </button>
       </div>
+      <p className="mt-2 truncate text-[14px] font-medium leading-tight">{album.title}</p>
+      <p className="truncate text-[13px] text-ink/55">{album.artist}</p>
+    </Link>
+  );
+}
+
+/** Tall card: the cover on top, melting into its own colour behind the name. */
+export function BigAlbumCard({ album, label }: { album: Album; label?: string }) {
+  const rgb = useArtColor(album.art);
+  return (
+    <Link
+      prefetch={false}
+      href={`/album?id=${album.id}`}
+      style={{ backgroundColor: rgb ? `rgb(${pageTint(richer(rgb), true).join(" ")})` : "#1c1c1e" }}
+      className="cover relative isolate flex aspect-[3/4] w-[252px] shrink-0 snap-start flex-col justify-end overflow-hidden rounded-[22px] p-4 text-white transition-[background-color,scale] duration-300 md:w-[300px]"
+    >
+      <img src={album.art} alt="" decoding="async" className="absolute inset-x-0 top-0 -z-10 aspect-square w-full object-cover [mask-image:linear-gradient(#000_62%,transparent)]" />
+      {label && <span className="text-[13px] font-medium text-white/70">{label}</span>}
+      <span className="line-clamp-2 text-[20px] font-semibold leading-tight tracking-tight">{album.title}</span>
+      <span className="truncate text-[15px] text-white/70">{album.artist}</span>
     </Link>
   );
 }
@@ -136,18 +109,13 @@ export function AlbumCard({ album }: { album: Album }) {
 export function SongGrid({ tracks }: { tracks: Track[] }) {
   const playList = usePlayer((s) => s.playList);
   const current = usePlayer((s) => s.queue[s.index]?.id);
+  const { all, wake } = useOnTouch();
   return (
-    <div className="no-scrollbar -mx-4 grid snap-x scroll-px-4 auto-cols-[85%] grid-flow-col grid-rows-4 gap-x-8 overflow-x-auto px-4 sm:auto-cols-[45%] md:-mx-8 md:scroll-px-8 md:px-8 lg:auto-cols-[31%]">
-      {tracks.map((t, i) => (
-        <div key={t.id} className="flex snap-start items-center gap-3 border-b-2 border-dashed border-ink/15 py-2">
-          <span className="w-5 shrink-0 text-right font-mono text-xs text-ink/40">{String(i + 1).padStart(2, "0")}</span>
+    <div {...wake} className="no-scrollbar -mx-4 grid snap-x scroll-px-4 auto-cols-[85%] grid-flow-col grid-rows-4 gap-x-8 overflow-x-auto px-4 sm:auto-cols-[45%] md:-mx-8 md:scroll-px-8 md:px-8 lg:auto-cols-[31%]">
+      {(all ? tracks : tracks.slice(0, 16)).map((t, i) => (
+        <div key={t.id} className="flex snap-start items-center gap-3 py-1.5">
           <button onClick={() => playList(tracks, i)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-            <img
-              src={t.art.replace("600x600", "100x100")}
-              alt=""
-              loading="lazy"
-              className="size-12 shrink-0 rounded-lg border-2 border-[var(--line)] bg-ink/5"
-            />
+            <SongArt track={t} />
             <span className="min-w-0">
               <span className={`block truncate text-[15px] font-medium ${current === t.id ? "text-accent" : ""}`}>
                 {t.title}
@@ -163,44 +131,140 @@ export function SongGrid({ tracks }: { tracks: Track[] }) {
   );
 }
 
-/** Portfolio-style buttons: Barlow Condensed caps, ink outline, hard shadow, press-in on tap. */
+/** Pills: the main action is white on black (black on white in light), the second one grey. */
 export const btnPrimary =
-  "brut brut-hover label-cond inline-flex h-11 items-center gap-2 rounded-xl bg-accent px-5 text-[17px] text-paper disabled:pointer-events-none disabled:opacity-40";
+  "font-semibold inline-flex h-11 items-center gap-2 rounded-full bg-ink px-6 text-[15px] text-paper disabled:pointer-events-none disabled:opacity-40";
 export const btnSecondary =
-  "brut brut-hover label-cond inline-flex h-11 items-center gap-2 rounded-xl bg-card px-5 text-[17px] text-ink disabled:pointer-events-none disabled:opacity-40";
+  "font-semibold inline-flex h-11 items-center gap-2 rounded-full bg-card px-6 text-[15px] text-ink disabled:pointer-events-none disabled:opacity-40";
 
-export function PlayShuffle({ tracks }: { tracks: Track[] }) {
+/** Round button beside Play. */
+export const btnRound = "grid size-[50px] shrink-0 place-items-center rounded-full bg-ink/[0.13] text-ink disabled:pointer-events-none disabled:opacity-40";
+
+/** Shuffle · Play · whatever the page adds (Add to Library, Edit). */
+export function PlayShuffle({ tracks, children }: { tracks: Track[]; children?: ReactNode }) {
   const playList = usePlayer((s) => s.playList);
   return (
-    <div className="flex gap-3">
-      <button disabled={!tracks.length} onClick={() => playList(tracks, -1, false)} className={btnPrimary}>
-        <Icon name="play" className="size-4" /> Play
+    <div className="flex items-center gap-3.5">
+      <button disabled={!tracks.length} onClick={() => playList(tracks, -1, true)} aria-label="Shuffle" className={btnRound}>
+        <Icon name="shuffle" className="size-[22px]" />
       </button>
-      <button disabled={!tracks.length} onClick={() => playList(tracks, -1, true)} className={btnSecondary}>
-        <Icon name="shuffle" className="size-4" /> Shuffle
+      <button
+        disabled={!tracks.length}
+        onClick={() => playList(tracks, -1, false)}
+        className="flex h-[50px] min-w-36 flex-1 items-center justify-center gap-2 rounded-full bg-ink px-8 text-[17px] font-semibold text-paper disabled:pointer-events-none disabled:opacity-40"
+      >
+        <Icon name="play" className="size-5" /> Play
       </button>
+      {children}
     </div>
+  );
+}
+
+/** Top of an album / playlist: the cover, its name, one line about it, the buttons. The page takes the cover's colour. */
+export function CoverHero({ art, color, cover, flat, title, sub, meta, children }: { art?: string; color?: RGB; cover: ReactNode; flat?: boolean; title: ReactNode; sub?: ReactNode; meta: string; children: ReactNode }) {
+  return (
+    <>
+      <PageTint art={art} color={color} />
+      <div className="mb-7 flex flex-col items-center gap-5 text-center md:flex-row md:items-end md:gap-7 md:text-left">
+        <div className={`w-[min(66vw,280px)] shrink-0 md:w-72 ${flat ? "" : "rounded-xl shadow-[0_18px_50px_rgb(0_0_0/0.45)]"}`}>{cover}</div>
+        <div className="w-full min-w-0 max-w-[420px] md:max-w-none">
+          <h1 className="break-words text-[24px] font-bold leading-tight tracking-tight md:text-[40px]">{title}</h1>
+          {sub}
+          <p className="mt-1.5 text-[14px] text-ink/60">{meta}</p>
+          <div className="mt-5 md:max-w-[420px]">{children}</div>
+        </div>
+      </div>
+    </>
   );
 }
 
 export function Skeleton({ rows = 1, className = "h-44" }: { rows?: number; className?: string }) {
   return (
-    <div className="flex gap-5 overflow-hidden">
+    <div className="flex gap-3.5 overflow-hidden">
       {Array.from({ length: rows }, (_, i) => (
-        <div key={i} className={`shrink-0 animate-pulse rounded-2xl border-2 border-dashed border-ink/15 bg-ink/[0.04] ${className}`} />
+        <div key={i} className={`shrink-0 animate-pulse rounded-xl bg-card ${className}`} />
       ))}
     </div>
   );
 }
 
-export const ErrorNote = () => <p className="note">couldn&apos;t load this. check your connection and try again.</p>;
+export const ErrorNote = () => <p className="text-[14px] text-ink/50">Couldn&apos;t load this. Check your connection and try again.</p>;
 
-/** Album row for one Apple genre chart. */
-export function GenreShelf({ genre, title }: { genre?: number; title: string }) {
+/** Wide card: the cover on the left, its colour all around. */
+function WideAlbumCard({ album }: { album: Album }) {
+  const rgb = useArtColor(album.art);
+  return (
+    <Link
+      prefetch={false}
+      href={`/album?id=${album.id}`}
+      style={{ backgroundColor: rgb ? `rgb(${pageTint(richer(rgb), true, 60).join(" ")})` : "#1c1c1e" }}
+      className="cover flex w-[300px] shrink-0 snap-start items-center gap-3.5 rounded-[20px] p-2.5 text-white transition-[background-color,scale] duration-300"
+    >
+      <img src={album.art.replace("600x600", "300x300")} alt="" loading="lazy" className="cover size-[104px] shrink-0 rounded-xl object-cover" />
+      <span className="min-w-0 pr-2">
+        <span className="block text-[13px] text-white/65">{album.genre}{album.year && ` · ${album.year}`}</span>
+        <span className="mt-0.5 line-clamp-2 text-[17px] font-semibold leading-snug">{album.title}</span>
+        <span className="mt-0.5 block truncate text-[14px] text-white/70">{album.artist}</span>
+      </span>
+    </Link>
+  );
+}
+
+/** Chart card: a big number tucked behind the cover. */
+function RankAlbumCard({ album, n }: { album: Album; n: number }) {
+  return (
+    <Link prefetch={false} href={`/album?id=${album.id}`} className="flex shrink-0 snap-start items-end">
+      <span className={`mb-[46px] text-[120px] font-bold leading-[0.74] tracking-[-0.08em] text-ink/30 ${n > 9 ? "-mr-1" : "-mr-2"}`}>{n}</span>
+      <span className="relative w-32">
+        <img src={album.art.replace("600x600", "300x300")} alt="" loading="lazy" className="cover aspect-square w-full rounded-xl object-cover shadow-[-8px_0_20px_rgb(0_0_0/0.4)]" />
+        <span className="mt-2 block truncate text-[14px] font-medium leading-tight">{album.title}</span>
+        <span className="block truncate text-[13px] text-ink/55">{album.artist}</span>
+      </span>
+    </Link>
+  );
+}
+
+/** Songs as covers in a row; tap one to play from there. */
+export function SongShelf({ tracks }: { tracks: Track[] }) {
+  const playList = usePlayer((s) => s.playList);
+  return (
+    <Shelf>
+      {tracks.map((t, i) => (
+        <div key={t.id} className="w-[150px] shrink-0 snap-start md:w-48">
+          <button onClick={() => playList(tracks, i)} aria-label={`Play ${t.title}`} className="block w-full">
+            <SongArt track={t} big />
+          </button>
+          <div className="mt-2 flex items-start gap-1">
+            <button onClick={() => playList(tracks, i)} tabIndex={-1} className="min-w-0 flex-1 text-left">
+              <span className="block truncate text-[14px] font-medium leading-tight">{t.title}</span>
+              <span className="block truncate text-[13px] text-ink/55">{t.artist}</span>
+            </button>
+            <TrackMenu track={t} />
+          </div>
+        </div>
+      ))}
+    </Shelf>
+  );
+}
+
+/** Album row for one Apple genre chart. `look` keeps a page of these from being the same row again and again. */
+export function GenreShelf({ genre, title, look = "covers", more = true }: { genre?: number; title: string; look?: "covers" | "wide" | "ranked"; more?: boolean }) {
   const { data, error } = useData(`albums:${genre}`, () => topAlbums(genre, 20));
   return (
-    <Section title={title} kicker="Top albums" href={genre ? `/genre?id=${genre}` : undefined}>
-      {error ? <ErrorNote /> : data ? <Shelf>{data.map((a) => <AlbumCard key={a.id} album={a} />)}</Shelf> : <Skeleton rows={6} className="h-52 w-36 md:w-44" />}
+    <Section title={title} href={more && genre ? `/genre?id=${genre}` : undefined}>
+      {error ? (
+        <ErrorNote />
+      ) : data ? (
+        <Shelf>
+          {look === "wide"
+            ? data.map((a) => <WideAlbumCard key={a.id} album={a} />)
+            : look === "ranked"
+              ? data.slice(0, 10).map((a, i) => <RankAlbumCard key={a.id} album={a} n={i + 1} />)
+              : data.map((a) => <AlbumCard key={a.id} album={a} />)}
+        </Shelf>
+      ) : (
+        <Skeleton rows={6} className="h-52 w-36 md:w-44" />
+      )}
     </Section>
   );
 }
@@ -210,12 +274,12 @@ export function Mosaic({ arts, className = "" }: { arts: string[]; className?: s
   const a = arts.slice(0, 4);
   if (a.length < 4)
     return a[0] ? (
-      <img src={a[0]} alt="" className={`aspect-square w-full rounded-2xl border-[2.4px] border-[var(--line)] object-cover ${className}`} />
+      <img src={a[0]} alt="" className={`aspect-square w-full rounded-xl object-cover ${className}`} />
     ) : (
-      <div className={`aspect-square w-full rounded-2xl border-[2.4px] border-[var(--line)] bg-accent ${className}`} />
+      <div className={`aspect-square w-full rounded-xl bg-card ${className}`} />
     );
   return (
-    <div className={`grid aspect-square w-full grid-cols-2 overflow-hidden rounded-2xl border-[2.4px] border-[var(--line)] ${className}`}>
+    <div className={`grid aspect-square w-full grid-cols-2 overflow-hidden rounded-xl ${className}`}>
       {a.map((src, i) => (
         <img key={i} src={src.replace("600x600", "300x300")} alt="" className="size-full object-cover" />
       ))}

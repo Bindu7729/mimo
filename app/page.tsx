@@ -1,17 +1,20 @@
 "use client";
-import { ProfileLink } from "@/components/ProfileLink";
 import Link from "next/link";
 import { ArtistAvatar } from "@/components/ArtistAvatar";
 import { FEATURED, getArtist } from "@/lib/api";
 import { loadForYou } from "@/lib/forYou";
-import { replay } from "@/lib/replay";
+import { dayOf, replay } from "@/lib/replay";
+import { artistExtras } from "@/lib/deezer";
+import { THEME_SHELVES } from "@/lib/themes";
+import { chartVideos, yourVideos } from "@/lib/videos";
+import { PlaylistShelf, ThemeShelf, VideoShelf } from "@/components/Discover";
 import { useLibrary } from "@/lib/library";
 import { useData } from "@/lib/useData";
-import { StackHero, Ticker } from "@/components/Hero";
+import { Lazy } from "@/components/Lazy";
 import { MadeForYou } from "@/components/MadeForYou";
 import { MoodCover } from "@/components/MoodPage";
 import { MOODS, type MoodId } from "@/lib/moods";
-import { ErrorNote, GenreShelf, Section, Shelf, Skeleton, SongGrid } from "@/components/ui";
+import { BigAlbumCard, ErrorNote, GenreShelf, PageHeader, Section, Shelf, Skeleton, SongGrid, SongShelf } from "@/components/ui";
 
 export default function Home() {
   // For You: new + trending from the artists you listen to, rebuilt once a day (lib/forYou.ts)
@@ -23,103 +26,103 @@ export default function Home() {
   const show = useLibrary((s) => s.settings); // Settings → Content: which sections Home shows
   const playLog = useLibrary((s) => s.playLog);
   const playMeta = useLibrary((s) => s.playMeta);
-  // your top 2 artists from real plays (30s+), for the "Because you like" rows
-  const topArtists = replay(playLog, playMeta, 0)
-    .artists.slice(0, 2)
-    .map((a) => ({ name: a.name, id: Object.values(playMeta).find((t) => t.artist.split(/,|&/)[0].trim() === a.name && t.artistId)?.artistId }))
-    .filter((a): a is { name: string; id: string } => !!a.id);
+  // your top artists from real plays (30s+), then Featured ones to fill the row
+  const yours = replay(playLog, playMeta, 0)
+    .artists.slice(0, 8)
+    .map((a) => ({ name: a.name, id: Object.values(playMeta).find((t) => t.artist.split(/,|&/)[0].trim() === a.name && t.artistId)?.artistId ?? "" }))
+    .filter((a) => a.id);
+  const artists = [...yours, ...FEATURED.filter((f) => !yours.some((a) => a.id === f.id))];
+
+  const ids = yours.map((a) => a.id);
+  const charts = useData(show.homeVideos ? "chart-videos" : null, chartVideos);
+  const mine = useData(show.homeVideos && ids.length ? `your-videos:${ids.slice(0, 3)}` : null, () => yourVideos(ids));
+  const lists = useData(show.homePlaylists ? `your-lists:${artists[0].name}` : null, async () => (await artistExtras(artists[0].name))?.playlists ?? []);
+  // the themed rows take turns being first, so Home isn't the same every day
+  const turn = dayOf() % THEME_SHELVES.length;
+  const themes = show.country === "in" ? [...THEME_SHELVES.slice(turn), ...THEME_SHELVES.slice(0, turn)] : [];
 
   return (
     <>
-      {albums.data?.length ? (
-        <StackHero albums={albums.data} songs={songs.data ?? []} />
-      ) : albums.error ? (
-        // no hero to carry it: keep the profile button in reach
-        <div className="mb-3 flex justify-end md:hidden">
-          <ProfileLink />
-        </div>
-      ) : (
-        <Skeleton className="mb-12 h-[420px] w-full" />
-      )}
+      <PageHeader title="Home" />
 
-      <Ticker songs={songs.data ?? []} />
+      {show.homeTopPicks && !albums.error && (
+        <Section title="Top Picks for You">
+          {albums.data ? <Shelf>{albums.data.slice(0, 10).map((a) => <BigAlbumCard key={a.id} album={a} />)}</Shelf> : <Skeleton rows={3} className="aspect-[3/4] w-[252px]" />}
+        </Section>
+      )}
 
       {/* your listening first (Spotify / Apple Music): mixes, what you played, more from artists you love.
           Charts and genres follow. With no history yet these are empty and Home starts with the charts. */}
       {fresh.length > 0 && (
-        <Section title="New for You" kicker="Fresh from your artists" note="released in the last 60 days ↓">
-          <SongGrid tracks={fresh} />
+        <Section title="New for You">
+          <SongShelf tracks={fresh} />
         </Section>
-      )}
-
-      {show.homeMadeForYou && <MadeForYou />}
-
-      {show.homeRecent && history.length > 0 && (
-        <Section title="Recently Played" kicker="Your rotation" href="/library?tab=recent" note="on repeat lately ↓">
-          <SongGrid tracks={history.slice(0, 12)} />
-        </Section>
-      )}
-
-      {show.homeMadeForYou && topArtists.map((a) => <BecauseYouLike key={a.id} id={a.id} name={a.name} />)}
-
-
-      {show.homeFeatured && (
-      <Section title="Featured Artists" kicker="Full catalogs" note="tamil + telugu, every song →">
-        <Shelf>
-          {FEATURED.map((a, i) => (
-            <Link prefetch={false}
-              key={a.id}
-              href={`/artist?id=${a.id}`}
-              className={`brut brut-hover flex w-72 shrink-0 snap-start items-center gap-4 rounded-2xl p-4 ${i % 2 ? "bg-card" : "bg-accent text-paper"}`}
-            >
-              <ArtistAvatar
-                name={a.name}
-                className={`size-16 border-[2.4px] border-[var(--ink)] ${i % 2 ? "bg-accent text-paper" : "bg-paper text-ink"}`}
-                textClass="display text-[34px]"
-              />
-              <span className="min-w-0">
-                <span className="display block truncate text-[22px]">{a.name}</span>
-                <span className="label-cond block text-[13px] opacity-75">{a.genre} · all songs</span>
-              </span>
-            </Link>
-          ))}
-        </Shelf>
-      </Section>
       )}
 
       {show.homeMoods && (
-      <Section title="Study & Sleep" kicker="Background music" note="lofi to focus, calm to drift off →">
-        <div className="grid gap-4 sm:grid-cols-2">
-          {(Object.keys(MOODS) as MoodId[]).map((id) => (
-            <Link prefetch={false} key={id} href={`/library?tab=${id}`} className="brut brut-hover flex items-center gap-4 rounded-2xl bg-card p-3 pr-5">
-              <span className="w-24 shrink-0 md:w-28">
+        <Section title="Find Your Mood">
+          <Shelf>
+            {(Object.keys(MOODS) as MoodId[]).map((id) => (
+              <Link prefetch={false} key={id} href={`/library?tab=${id}`} className="w-[150px] shrink-0 snap-start md:w-48">
                 <MoodCover id={id} />
-              </span>
-              <span className="min-w-0">
-                <span className="eyebrow block">{MOODS[id].eyebrow}</span>
-                <span className="display mt-1 block text-[30px]">
-                  {MOODS[id].title} <span className="hl">{MOODS[id].hl}</span>
-                </span>
-                <span className="mt-1 line-clamp-2 block text-[13px] text-ink/60">{MOODS[id].blurb}</span>
-              </span>
-            </Link>
-          ))}
-        </div>
-      </Section>
-      )}
-
-      {show.homeCharts && (
-        <Section title="Trending for You" kicker="Picked daily" note="your artists' new songs and biggest hits">
-          {songs.error ? <ErrorNote /> : songs.data ? <SongGrid tracks={songs.data} /> : <Skeleton rows={3} className="h-56 w-[30%]" />}
+                <span className="mt-2 block text-[15px] font-medium">{MOODS[id].title}</span>
+              </Link>
+            ))}
+          </Shelf>
         </Section>
       )}
 
+      {show.homeVideos && <Lazy h={230}><VideoShelf title="Music Videos" videos={charts.data} /></Lazy>}
+
+      {show.homeMadeForYou && <Lazy h={260}><MadeForYou /></Lazy>}
+
+      {show.homePlaylists && themes[0] && <Lazy h={250}><ThemeShelf title={themes[0][0]} ids={themes[0][1]} /></Lazy>}
+
+      {show.homeRecent && history.length > 0 && (
+        <Lazy h={310}>
+        <Section title="Recently Played" href="/library?tab=recent">
+          <SongGrid tracks={history.slice(0, 12)} />
+        </Section>
+        </Lazy>
+      )}
+
+      {show.homeFeatured && (
+        <Lazy h={200}>
+        <Section title={yours.length ? "Your Artists" : "Featured Artists"}>
+          <Shelf>
+            {artists.map((a) => (
+              <Link prefetch={false} key={a.id} href={`/artist?id=${a.id}`} className="w-28 shrink-0 snap-start text-center">
+                <ArtistAvatar name={a.name} className="cover size-28 bg-card text-ink" textClass="text-[34px] font-semibold" />
+                <span className="mt-2 block truncate text-[14px] font-medium">{a.name}</span>
+              </Link>
+            ))}
+          </Shelf>
+        </Section>
+        </Lazy>
+      )}
+
+      {show.homePlaylists && <Lazy h={250}><PlaylistShelf title="Playlists for You" lists={lists.data} /></Lazy>}
+
+      {show.homeMadeForYou && yours.slice(0, 2).map((a) => <Lazy key={a.id} h={310}><BecauseYouLike id={a.id} name={a.name} /></Lazy>)}
+
+      {show.homeCharts && (
+        <Lazy h={310}>
+        <Section title="Trending for You">
+          {songs.error ? <ErrorNote /> : songs.data ? <SongGrid tracks={songs.data} /> : <Skeleton rows={3} className="h-56 w-[30%]" />}
+        </Section>
+        </Lazy>
+      )}
+
+      {show.homePlaylists && themes[1] && <Lazy h={250}><ThemeShelf title={themes[1][0]} ids={themes[1][1]} /></Lazy>}
+      {show.homeVideos && <Lazy h={230}><VideoShelf title="Videos from Your Artists" videos={mine.data} /></Lazy>}
+
       {show.homeGenres && (
         <>
-          <GenreShelf genre={1262} title="Indian Hits" />
-          <GenreShelf genre={14} title="Pop Mix" />
-          <GenreShelf genre={18} title="Hip-Hop Mix" />
-          <GenreShelf genre={7} title="Electronic Mix" />
+          <Lazy h={260}><GenreShelf genre={1262} title="Top 10 in India" look="ranked" /></Lazy>
+          <Lazy h={260}><GenreShelf genre={14} title="Pop Mix" look="wide" /></Lazy>
+          {show.homePlaylists && themes[2] && <Lazy h={250}><ThemeShelf title={themes[2][0]} ids={themes[2][1]} /></Lazy>}
+          <Lazy h={260}><GenreShelf genre={18} title="Hip-Hop Mix" /></Lazy>
+          <Lazy h={260}><GenreShelf genre={7} title="Electronic Mix" look="wide" /></Lazy>
         </>
       )}
     </>
@@ -131,7 +134,7 @@ function BecauseYouLike({ id, name }: { id: string; name: string }) {
   const { data } = useData(`artist:${id}`, () => getArtist(id));
   if (!data?.songs.length) return null;
   return (
-    <Section title={`Because you like ${name}`} kicker="For you" href={`/artist?id=${id}`}>
+    <Section title={`Because you like ${name}`} href={`/artist?id=${id}`}>
       <SongGrid tracks={data.songs.slice(0, 12)} />
     </Section>
   );

@@ -5,16 +5,16 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
 import { ArtistAvatar } from "./ArtistAvatar";
-import { useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
+import { useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { useLibrary, type Playlist } from "@/lib/library";
 import { getAlbum } from "@/lib/api";
 import { usePlayer, type Track } from "@/lib/store";
 import { Icon, type IconName } from "./Icon";
 import { Mosaic } from "./ui";
 import { askConfirm } from "./Ask";
-import { toast } from "./Swipe";
+import { queueSong, toast } from "./Swipe";
 import { MoodCover } from "./MoodPage";
-import { MOODS, loadMood, type MoodId } from "@/lib/moods";
+import { MOODS, loadMood } from "@/lib/moods";
 
 type Kind = "playlist" | "album" | "artist" | "song";
 type Act = { label: string; icon: IconName; run: () => void; danger?: boolean };
@@ -41,10 +41,10 @@ const FILTERS = [
 ] as const;
 
 export function PlaylistCover({ p, className = "" }: { p: Pick<Playlist, "cover" | "tracks">; className?: string }) {
-  if (p.cover) return <img src={p.cover} alt="" className={`aspect-square w-full rounded-2xl border-[2.4px] border-[var(--line)] object-cover ${className}`} />;
+  if (p.cover) return <img src={p.cover} alt="" className={`aspect-square w-full rounded-xl object-cover ${className}`} />;
   if (p.tracks.length) return <Mosaic arts={p.tracks.map((t) => t.art)} className={className} />;
   return (
-    <div className={`grid aspect-square w-full place-items-center rounded-2xl border-[2.4px] border-[var(--line)] bg-ink/[0.07] text-ink/35 ${className}`}>
+    <div className={`grid aspect-square w-full place-items-center rounded-xl bg-ink/[0.07] text-ink/35 ${className}`}>
       <Icon name="note" className="size-1/3" />
     </div>
   );
@@ -80,23 +80,23 @@ export function LibraryGrid() {
         { label: "Shuffle", icon: "shuffle", run: () => play(lib.liked, true) },
       ],
       art: (big) => (
-        <div className="grid aspect-square w-full place-items-center rounded-2xl border-[2.4px] border-[var(--line)] bg-[linear-gradient(135deg,var(--accent),#191614)] text-paper">
+        <div className="grid aspect-square w-full place-items-center rounded-xl bg-gradient-to-br from-[#ff6b5e] to-[#c3123f] text-white">
           <Icon name="heart" className={big ? "size-1/3" : "size-6"} />
         </div>
       ),
     },
-    ...(Object.keys(MOODS) as MoodId[]).map((id) => ({
+    ...(["study", "sleep"] as const).map((id) => ({
       key: `mood:${id}`,
       kind: "playlist" as const,
       pinned: true,
-      title: `${MOODS[id].title} ${MOODS[id].hl}`,
+      title: MOODS[id].title,
       sub: id === "study" ? "Lofi · chillhop · focus" : "Rain · piano · ambient",
       href: `/library?tab=${id}`,
       added: Infinity,
       acts: [
         { label: "Play", icon: "play", run: () => loadMood(id).then((ts) => play(ts, true), () => toast("Couldn't load this mix")) },
       ] as Act[],
-      art: (big: boolean) => <MoodCover id={id} big={big} />,
+      art: () => <MoodCover id={id} />,
     })),
     ...lib.playlists.map((p) => ({
       key: `playlist:${p.id}`,
@@ -135,7 +135,7 @@ export function LibraryGrid() {
       sub: `Album · ${a.artist}`,
       href: `/album?id=${a.id}`,
       added: a.added ?? -i, // saved before timestamps existed: keep their old order, after the dated ones
-      art: () => <img src={a.art} alt="" loading="lazy" className="aspect-square w-full rounded-2xl border-[2.4px] border-[var(--line)] bg-ink/5 object-cover" />,
+      art: () => <img src={a.art} alt="" loading="lazy" className="aspect-square w-full rounded-xl bg-ink/5 object-cover" />,
       acts: [
         { label: "Play", icon: "play", run: () => getAlbum(a.id).then((r) => play(r.tracks), () => toast("Couldn't load this album")) },
         ...(a.artistId ? ([{ label: "Go to artist", icon: "user", run: () => router.push(`/artist?id=${a.artistId}`) }] as Act[]) : []),
@@ -160,13 +160,13 @@ export function LibraryGrid() {
           src={big ? t.art : t.art.replace("600x600", "100x100")}
           alt=""
           loading="lazy"
-          className="aspect-square w-full rounded-2xl border-[2.4px] border-[var(--line)] bg-ink/5 object-cover"
+          className="aspect-square w-full rounded-xl bg-ink/5 object-cover"
         />
       ),
       acts: [
         { label: "Play", icon: "play", run: () => usePlayer.getState().playList(lib.songs, i) },
-        { label: "Play next", icon: "queue", run: () => (usePlayer.getState().playNext(t), toast(`“${t.title}” plays next`)) },
-        { label: "Add to queue", icon: "list", run: () => (usePlayer.getState().addToQueue(t), toast(`Added “${t.title}” to queue`)) },
+        { label: "Play next", icon: "queue", run: () => queueSong(t, true) },
+        { label: "Add to queue", icon: "list", run: () => queueSong(t, false) },
         {
           label: lib.liked.some((x) => x.id === t.id) ? "Unlove" : "Love",
           icon: lib.liked.some((x) => x.id === t.id) ? "heart" : "heartOutline",
@@ -209,8 +209,8 @@ export function LibraryGrid() {
       art: (big) => (
         <ArtistAvatar
           name={name}
-          className="aspect-square w-full border-[2.4px] border-[var(--ink)] bg-accent text-paper"
-          textClass={`font-display ${big ? "text-6xl" : "text-xl"}`}
+          className="aspect-square w-full bg-card text-ink"
+          textClass={`font-bold ${big ? "text-6xl" : "text-xl"}`}
         />
       ),
     }),
@@ -249,25 +249,32 @@ export function LibraryGrid() {
   );
 
   const chip = (on: boolean) =>
-    `label-cond shrink-0 rounded-full border-2 px-4 py-1.5 text-[15px] ${on ? "border-[var(--ink)] bg-ink text-paper" : "border-[var(--line)] text-ink/70 hover:bg-ink/[0.06]"}`;
+    `font-semibold shrink-0 rounded-full border px-4 py-1.5 text-[14px] ${on ? "border-transparent bg-ink text-paper" : "border-[var(--line)] text-ink/70 hover:bg-ink/[0.06]"}`;
 
   return (
     <>
-      <div className="mb-5 flex flex-wrap items-center gap-2">
-        {filter && (
-          <button onClick={() => setFilter(null)} aria-label="Clear filter" className="grid size-9 place-items-center rounded-full border-2 border-[var(--line)]">
-            <Icon name="close" className="size-4" />
-          </button>
-        )}
-        {FILTERS.filter(([k]) => !filter || filter === k).map(([k, label]) => (
-          <button key={k} onClick={() => setFilter(filter === k ? null : k)} className={chip(filter === k)}>
+      <div className="no-scrollbar -mx-4 mb-3 flex items-center gap-2 overflow-x-auto px-4 md:mx-0 md:px-0">
+        {FILTERS.map(([k, label]) => (
+          <button key={k} aria-pressed={filter === k} onClick={() => setFilter(filter === k ? null : k)} className={chip(filter === k)}>
             {label}
           </button>
         ))}
+        {/* the Library's other lists: these open their own page */}
+        <Link prefetch={false} href="/library?tab=downloads" className={chip(false)}>Downloads</Link>
+        <Link prefetch={false} href="/library?tab=recent" className={chip(false)}>Recently Played</Link>
+      </div>
 
-        <div className="ml-auto flex items-center gap-1">
+      <div className="mb-3 flex items-center">
+        <div className="flex w-full items-center gap-1">
+          <button
+            onClick={() => setSort(sort === "recent" ? "az" : "recent")}
+            className="font-semibold mr-auto h-9 pr-3 text-[14px] text-ink/70 hover:bg-ink/[0.06] hover:text-ink"
+            title="Sort"
+          >
+            {sort === "recent" ? "Recents" : "A–Z"}
+          </button>
           {searching ? (
-            <label className="flex h-9 items-center gap-2 rounded-full border-2 border-[var(--line)] bg-card px-3">
+            <label className="flex h-9 items-center gap-2 rounded-full border border-[var(--line)] bg-card px-3">
               <Icon name="search" className="size-4 text-ink/50" />
               <input
                 autoFocus
@@ -284,18 +291,11 @@ export function LibraryGrid() {
             </button>
           )}
           <button
-            onClick={() => setSort(sort === "recent" ? "az" : "recent")}
-            className="label-cond h-9 rounded-full px-3 text-[15px] text-ink/70 hover:bg-ink/[0.06] hover:text-ink"
-            title="Sort"
-          >
-            {sort === "recent" ? "Recents" : "A–Z"}
-          </button>
-          <button
             onClick={() => setView(view === "grid" ? "list" : "grid")}
             aria-label={view === "grid" ? "Show as list" : "Show as grid"}
             className="grid size-9 place-items-center rounded-full text-ink/60 hover:bg-ink/[0.06] hover:text-ink"
           >
-            <Icon name={view === "grid" ? "queue" : "grid"} className="size-5" />
+            <Icon name={view === "grid" ? "list" : "grid"} className="size-5" />
           </button>
         </div>
       </div>
@@ -303,12 +303,12 @@ export function LibraryGrid() {
       {!shown.length ? (
         <p className="py-16 text-center text-ink/40">{needle ? `Nothing in your library matches “${q}”.` : "Nothing here yet."}</p>
       ) : view === "grid" ? (
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5 2xl:grid-cols-7">
+        <div className="grid grid-cols-2 gap-x-3.5 gap-y-5 sm:grid-cols-3 lg:grid-cols-5 2xl:grid-cols-7">
           {shown.map((it) => (
             <Link prefetch={false} key={it.key} {...linkProps(it)} className="group select-none [-webkit-touch-callout:none]">
-              <div className="brut brut-hover rounded-2xl bg-card p-2 group-hover:-rotate-1">
+              <div>
                 {it.art(true)}
-                <div className="flex items-start gap-1 pb-1 pl-1 pt-2.5">
+                <div className="flex items-start gap-1 pt-2">
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[14px] font-semibold leading-tight">{it.title}</p>
                     <p className="flex items-center gap-1 truncate text-[13px] text-ink/55">
@@ -346,22 +346,22 @@ export function LibraryGrid() {
   );
 }
 
-/** Spotify-style options for one Library item: a bottom sheet on phones, a menu at the pointer on computers. */
+/** Spotify-style options for one Library item: a glass card where you pressed. */
 function ItemMenu({ it, x, y, onClose }: { it: Item; x: number; y: number; onClose: () => void }) {
-  const W = 240;
-  const H = 64 + it.acts.length * 40;
-  // desktop: open where you clicked, kept inside the window
+  const W = 260;
+  const H = 76 + it.acts.length * 46;
+  // open where you pressed, kept inside the window
   const at = typeof window === "undefined" ? {} : { left: Math.max(8, Math.min(x, innerWidth - W - 8)), top: Math.max(8, Math.min(y, innerHeight - H - 8)) };
   // into <body>: page wrappers create their own containing block, which would pin "fixed" to the page, not the screen
   return createPortal(
     <>
-      <button aria-label="Close menu" className="fixed inset-0 z-50 cursor-default bg-black/40 md:bg-transparent" onClick={onClose} onContextMenu={(e) => (e.preventDefault(), onClose())} />
+      <button aria-label="Close menu" className="fade-in fixed inset-0 z-50 cursor-default bg-black/30 md:bg-transparent" onClick={onClose} onContextMenu={(e) => (e.preventDefault(), onClose())} />
       <div
         role="menu"
-        style={{ "--x": `${at.left}px`, "--y": `${at.top}px` } as CSSProperties}
-        className="pop-in sheet brut fixed inset-x-3 bottom-3 z-50 overflow-hidden rounded-2xl bg-card pb-1 text-[15px] md:inset-x-auto md:bottom-auto md:left-[var(--x)] md:top-[var(--y)] md:w-60 md:rounded-xl md:text-sm"
+        style={at}
+        className="pop-in !origin-top glass-thick fixed z-50 w-[260px] overflow-hidden rounded-[26px] pb-2 text-[16px]"
       >
-        <div className="flex items-center gap-3 border-b-2 border-dashed border-ink/12 px-4 py-3">
+        <div className="flex items-center gap-3 border-b border-ink/10 px-4 py-3">
           <span className="w-11 shrink-0 md:w-9">{it.art(false)}</span>
           <span className="min-w-0">
             <span className="block truncate font-semibold">{it.title}</span>
@@ -373,9 +373,9 @@ function ItemMenu({ it, x, y, onClose }: { it: Item; x: number; y: number; onClo
             key={a.label}
             role="menuitem"
             onClick={() => (onClose(), a.run())}
-            className={`flex w-full items-center gap-3.5 px-4 py-3.5 text-left font-medium hover:bg-accent hover:text-paper md:py-2.5 ${a.danger ? "text-accent" : ""}`}
+            className={`flex w-full items-center gap-3.5 px-5 py-2.5 text-left hover:bg-ink/10 active:bg-ink/10 ${a.danger ? "text-red-500" : ""}`}
           >
-            <Icon name={a.icon} className="size-5 shrink-0 md:size-4" />
+            <Icon name={a.icon} className="size-[22px] shrink-0" />
             {a.label}
           </button>
         ))}

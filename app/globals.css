@@ -1,43 +1,48 @@
 @import "tailwindcss";
 
 /* ── Theme tokens ────────────────────────────────────────────────
-   Editorial (default) matches vamsee.tech: cream paper, ink outlines,
-   hard offset shadows, rust accent. `.theme-dark` is the night theme and
-   is also used as a local "dark island" over photos (Now Playing, tiles). */
+   Black page, grey surfaces, white text: the artwork brings the colour (docs/BITCHORD-TEARDOWN.md, section 2).
+   Dark is the default. `.theme-dark` is also a local "dark island" over photos (Now Playing, tiles).
+   The light theme keeps its old id, "editorial", so saved settings and backups still load. */
 :root,
 .theme-editorial {
-  --paper: #f5efe6;
-  --card: #fbf8f2;
-  --card-2: #efe7da;
-  --ink: #191614;
-  --note: #2f6f6a;
-  --line: #191614; /* outline colour */
-  --hard: #191614; /* offset-shadow colour */
-  --dots: rgb(25 22 20 / 0.09);
+  --paper: #fff;
+  --bar: #f7f7f9; /* tab bar and mini player */
+  --card: #f2f2f4;
+  --card-2: #e3e3e8; /* selected pill, pressed surface */
+  --ink: #111;
+  --note: #1f7a35; /* success text */
+  --line: rgb(0 0 0 / 0.1);
   color-scheme: light;
 }
 /* html[data-theme] is set before first paint (layout.tsx) and survives React's hydration of <html>,
-   which resets the class; it outranks .theme-editorial so a dark start never flashes cream */
+   which resets the class; it outranks .theme-editorial so a dark start never flashes white */
 .theme-dark,
 html[data-theme="dark"] {
-  --paper: #121110;
-  --card: #1c1a18;
-  --card-2: #26231f;
-  --ink: #f5efe6;
-  --note: #7fc4bc;
-  --line: rgb(245 239 230 / 0.22);
-  --hard: #000;
-  --dots: rgb(245 239 230 / 0.05);
-  --accent: var(--accent-dark, #c8603a);
+  --paper: #000;
+  --bar: #0d0d0f;
+  --card: #1c1c1e;
+  --card-2: #2f2f31;
+  --ink: #fff;
+  --note: #30d158;
+  --line: rgb(255 255 255 / 0.1);
+  --accent: var(--accent-dark, #fff);
   color-scheme: dark;
 }
 :root {
-  --accent: #c8603a;
+  --accent: #111;
+  --page: var(--paper); /* the page's own colour: album, playlist and artist pages set it from the cover (PageTint) */
+  --pt: calc(env(safe-area-inset-top) + 1rem); /* phones: where a page starts, below the clock */
   --sb: 240px; /* sidebar width, updated by <Boot> */
+  /* phones: the floating tab bar's gap from the bottom edge, and where the mini player and toasts sit above it */
+  --tab-b: max(0.75rem, env(safe-area-inset-bottom));
+  --mini-b: calc(var(--tab-b) + 62px + 9px);
+  --toast-b: calc(var(--mini-b) + 56px + 10px);
 }
 
 @theme inline {
   --color-paper: var(--paper);
+  --color-bar: var(--bar);
   --color-card: var(--card);
   --color-card-2: var(--card-2);
   --color-ink: var(--ink);
@@ -45,17 +50,11 @@ html[data-theme="dark"] {
   --color-line: var(--line);
   --color-accent: var(--accent);
   --font-sans: var(--font-inter), system-ui, sans-serif;
-  --font-display: var(--font-anton), Impact, sans-serif;
-  --font-cond: var(--font-barlow), var(--font-inter), sans-serif;
-  --font-hand: var(--font-caveat), cursive;
-  --font-mono: var(--font-mono-jb), ui-monospace, monospace;
 }
 
 body {
-  background-color: var(--paper);
-  /* dotted grid paper */
-  background-image: radial-gradient(var(--dots) 1.1px, transparent 1.5px);
-  background-size: 22px 22px;
+  background-color: var(--page);
+  transition: background-color 0.5s;
   color: var(--ink);
   font-family: var(--font-sans);
   -webkit-tap-highlight-color: transparent;
@@ -66,93 +65,74 @@ button,
 a {
   -webkit-user-select: none;
   user-select: none;
+  touch-action: manipulation; /* no double-tap-zoom wait on taps */
 }
 
 * {
   scrollbar-width: thin;
   scrollbar-color: color-mix(in oklab, var(--ink) 25%, transparent) transparent;
 }
+/* phones: pages under the floating back button (BackButton.tsx) start below it */
+@media (max-width: 767px) {
+  :root:has([data-back]) {
+    --pt: calc(max(0.5rem, env(safe-area-inset-top)) + 3.75rem);
+  }
+}
+
+/* ── glass: what's behind shows through, blurred and more colourful (tab bar, mini player, menus, round buttons) ── */
+.glass {
+  background-color: color-mix(in srgb, var(--bar) 55%, transparent);
+  -webkit-backdrop-filter: blur(20px) saturate(1.8);
+  backdrop-filter: blur(20px) saturate(1.8);
+  box-shadow:
+    inset 0 0 0 0.5px color-mix(in srgb, var(--ink) 16%, transparent),
+    0 8px 28px rgb(0 0 0 / 0.28);
+}
+.glass-thick {
+  background-color: color-mix(in srgb, var(--card) 72%, transparent);
+  -webkit-backdrop-filter: blur(36px) saturate(1.8);
+  backdrop-filter: blur(36px) saturate(1.8);
+  box-shadow:
+    inset 0 0 0 0.5px color-mix(in srgb, var(--ink) 16%, transparent),
+    0 18px 60px rgb(0 0 0 / 0.45);
+}
+/* the page melts away under the clock and behind the tab bar, in the page's own colour */
+.fade-top,
+.fade-bottom {
+  background-color: var(--page);
+  transition: background-color 0.5s;
+}
+.fade-top {
+  background-color: var(--page-top, var(--page));
+  mask-image: linear-gradient(#000 20%, transparent);
+}
+.fade-bottom {
+  mask-image: linear-gradient(to top, #000, rgb(0 0 0 / 0.8) 30%, transparent);
+}
+/* lists: a hairline between rows that starts where the text does (--inset) */
+.rows > * {
+  position: relative;
+}
+.rows > * + *::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  right: 0;
+  left: var(--inset, 0px);
+  height: 0.5px;
+  background: color-mix(in srgb, var(--ink) 16%, transparent);
+}
+/* covers: a hairline edge, so a dark cover doesn't bleed into the page */
+.cover {
+  outline: 0.5px solid color-mix(in srgb, var(--ink) 16%, transparent);
+  outline-offset: -0.5px;
+}
 .no-scrollbar {
   scrollbar-width: none;
 }
 .no-scrollbar::-webkit-scrollbar {
   display: none;
-}
-
-/* ── Editorial primitives ─────────────────────────────────────── */
-
-/* outlined card with a hard offset shadow; lifts on hover */
-.brut {
-  border: 2.4px solid var(--line);
-  box-shadow: 4px 5px 0 var(--hard);
-  transition:
-    transform 0.18s ease,
-    box-shadow 0.18s ease;
-}
-.brut-hover:hover {
-  transform: translate(-2px, -2px);
-  box-shadow: 6px 7px 0 var(--hard);
-}
-.brut-hover:active,
-.brut-press:active {
-  transform: translate(3px, 4px);
-  box-shadow: 1px 1px 0 var(--hard);
-}
-
-/* condensed uppercase button text (Barlow Condensed 700) */
-.label-cond {
-  font-family: var(--font-cond);
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
-/* big Anton headline */
-.display {
-  font-family: var(--font-display);
-  font-weight: 400;
-  text-transform: uppercase;
-  letter-spacing: -0.02em;
-  line-height: 0.95;
-}
-
-/* the rust word-block behind a headline word */
-.hl {
-  display: inline-block;
-  background: var(--accent);
-  color: var(--paper);
-  border-radius: 8px;
-  padding: 0.02em 0.16em 0;
-  transform: rotate(-1.5deg);
-}
-
-/* handwritten margin note */
-.note {
-  font-family: var(--font-hand);
-  color: var(--note);
-  font-size: 1.35rem;
-  line-height: 1.2;
-}
-
-/* mono section index: "01 / TOP SONGS" */
-.eyebrow {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--accent);
-}
-
-/* auto-numbered sections: 01 / 02 / … per page */
-main {
-  counter-reset: sec;
-}
-.sec {
-  counter-increment: sec;
-}
-.sec-n::before {
-  content: counter(sec, decimal-leading-zero) " /";
-  margin-right: 0.5em;
 }
 
 /* slim filled range slider for seek + volume */
@@ -191,13 +171,25 @@ main {
 
 /* Now Playing: thicker white bar, no knob (Apple Music) */
 .range-apple {
-  background: linear-gradient(to right, rgb(255 255 255 / 0.85) var(--p), rgb(255 255 255 / 0.25) var(--p)) center / 100% 6px no-repeat;
+  height: 28px;
+  background: none;
+}
+/* the bar is its own rounded track; it swells while you hold it */
+.range-apple::-webkit-slider-runnable-track {
+  height: 7px;
   border-radius: 999px;
+  background: linear-gradient(to right, var(--tone, #fff) var(--p), color-mix(in srgb, var(--tone, #fff) 30%, transparent) var(--p));
+  opacity: 0.9;
+  transition: scale 0.25s cubic-bezier(0.3, 1.4, 0.5, 1), opacity 0.2s;
+}
+.range-apple:active::-webkit-slider-runnable-track {
+  scale: 1.02 1.7;
+  opacity: 1;
 }
 .range-apple::-webkit-slider-thumb {
   opacity: 0 !important;
   width: 20px;
-  height: 20px;
+  height: 7px;
 }
 
 /* Settings → Appearance → Reduce blur: frosted glass becomes a solid fill (lighter on slow phones) */
@@ -205,13 +197,27 @@ main {
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
 }
+.reduce-blur .glass {
+  background-color: var(--bar);
+}
+.reduce-blur .glass-thick {
+  background-color: var(--card);
+}
+@media (prefers-reduced-transparency: reduce) {
+  .glass {
+    background-color: var(--bar);
+  }
+  .glass-thick {
+    background-color: var(--card);
+  }
+}
 
 /* Now Playing transport buttons: soft press (shrink + a faint circle behind), springy release */
 .np-btn {
   position: relative;
   display: grid;
   place-items: center;
-  color: #fff;
+  color: var(--tone, #fff);
   -webkit-tap-highlight-color: transparent;
   transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
@@ -234,24 +240,156 @@ main {
   transform: scale(1);
 }
 
-/* Phone: the mini player slides away while a menu / sheet is open (every one has a "Close menu" backdrop) and
-   comes back when it closes, like Spotify and Apple Music, so it never sits on top of a menu's options */
-.mini-player {
-  transition: translate 0.3s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.2s;
+/* ── Now Playing (components/playerMotion.tsx) ── */
+.np-drift {
+  animation: np-drift 38s ease-in-out infinite alternate;
 }
-body:has(button[aria-label="Close menu"]) .mini-player {
-  translate: 0 calc(100% + 6rem);
+@keyframes np-drift {
+  from {
+    transform: scale(1.04);
+  }
+  to {
+    transform: scale(1.3) translate3d(-4%, 3%, 0) rotate(3deg);
+  }
+}
+.np-mesh {
+  animation: fade 0.9s ease both;
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+/* the cover's bottom edge dissolves into its own colours; so does the top when it sits lower (--drop) */
+.np-melt {
+  mask-image: linear-gradient(transparent, #000 calc(var(--drop) * 0.7), #000 66%, rgb(0 0 0 / 0.74) 78%, rgb(0 0 0 / 0.3) 90%, transparent);
+}
+/* lyrics, queue and the title rise in as they swap places */
+/* Replay's clock: each hour's ray grows out of the middle */
+.clock-ray {
+  transform-origin: bottom;
+  animation: clock-ray 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes clock-ray {
+  from {
+    transform: scaleY(0);
+  }
+}
+.np-swap {
+  animation: np-swap 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes np-swap {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 22px, 0);
+  }
+}
+.morph {
+  transform-box: fill-box;
+  transform-origin: center;
   opacity: 0;
-  pointer-events: none;
+  transform: scale(0.35);
+  filter: blur(3px);
+  transition:
+    transform 0.38s cubic-bezier(0.3, 1.5, 0.5, 1),
+    opacity 0.16s,
+    filter 0.24s;
+}
+.morph[data-on="true"] {
+  opacity: 1;
+  transform: none;
+  filter: none;
+}
+.skip-icon {
+  overflow: visible;
+}
+.skip-icon path {
+  transform-box: fill-box;
+  transform-origin: center;
 }
 
-/* Now Playing slides up like the iOS sheet */
-.np-enter {
-  animation: np-in 0.45s cubic-bezier(0.32, 0.72, 0, 1);
+/* Party: rings spreading out like sound, and covers slowly circling them */
+.party-ring {
+  animation: party-ring 4.5s cubic-bezier(0.2, 0.6, 0.4, 1) infinite backwards;
 }
-@keyframes np-in {
+@keyframes party-ring {
   from {
-    transform: translateY(100%);
+    opacity: 0.55;
+    transform: scale(0.36);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+.party-orbit {
+  animation: party-orbit 48s linear infinite;
+}
+.party-orbit > * > * {
+  animation: party-orbit 48s linear infinite reverse; /* the covers stay upright */
+}
+@keyframes party-orbit {
+  to {
+    rotate: 360deg;
+  }
+}
+
+.story-bar {
+  animation: story-bar 7s linear both;
+}
+@keyframes story-bar {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+.marquee {
+  animation: marquee linear infinite;
+}
+@keyframes marquee {
+  0%,
+  25% {
+    transform: none;
+  }
+  100% {
+    transform: translate3d(var(--mq), 0, 0);
+  }
+}
+
+/* the song you're hearing */
+.eq > i {
+  width: 3px;
+  height: 100%;
+  border-radius: 2px;
+  background: currentColor;
+  transform-origin: bottom;
+  animation: eq 0.9s ease-in-out infinite alternate;
+}
+.eq > i:nth-child(2) {
+  animation-duration: 0.65s;
+  animation-delay: -0.4s;
+}
+.eq > i:nth-child(3) {
+  animation-duration: 0.8s;
+  animation-delay: -0.7s;
+}
+.eq-off > i {
+  animation-play-state: paused;
+}
+@keyframes eq {
+  from {
+    transform: scaleY(0.28);
+  }
+}
+
+/* the mini player rises in with the first song */
+.mini-in {
+  animation: mini-in 0.5s cubic-bezier(0.22, 1.2, 0.36, 1);
+}
+@keyframes mini-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 80px, 0) scale(0.92);
   }
 }
 
@@ -270,12 +408,14 @@ body:has(button[aria-label="Close menu"]) .mini-player {
 .reduce-motion *:not(.splash, .splash *),
 .reduce-motion *:not(.splash *)::before {
   animation-duration: 1ms !important;
+  animation-iteration-count: 1 !important; /* a loop at 1ms would flicker */
   transition-duration: 1ms !important;
 }
 @media (prefers-reduced-motion: reduce) {
   /* the launch screen is exempt: it always plays (owner's choice); Mimo's own Reduce Motion still stops it */
   *:not(.splash, .splash *) {
     animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 1ms !important;
   }
 }
@@ -296,99 +436,51 @@ body:has(button[aria-label="Close menu"]) .mini-player {
   }
 }
 
-/* swipe-action confirmation: drop in, hold, fade */
+/* toast: rises in above the mini player, slips back down when done (timer-driven, see Swipe.tsx) */
 .toast {
-  animation: toast 1.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: toast-in 0.32s cubic-bezier(0.22, 1, 0.36, 1);
 }
-@keyframes toast {
-  0% {
+.toast-out {
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 0.18s, transform 0.18s;
+}
+@keyframes toast-in {
+  from {
     opacity: 0;
-    transform: translate(-50%, -12px);
-  }
-  12%,
-  80% {
-    opacity: 1;
-    transform: translate(-50%, 0);
-  }
-  100% {
-    opacity: 0;
-    transform: translate(-50%, -6px);
+    transform: translateY(14px) scale(0.96);
   }
 }
 
-/* ── page transitions (React <ViewTransition>, see components/PageTransition.tsx) ──
-   Material shared-axis X: old page drifts left and fades fast, new page slides in from the right. */
-::view-transition {
-  pointer-events: none; /* taps during the slide reach the new page */
-}
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation: none; /* chrome (sidebar, player) doesn't change → no whole-screen crossfade */
-}
-/* The sliding page is drawn in the transition layer, above normal content — keep the fixed chrome
-   (tab bar, mini player, desktop player) on top of it so nothing slides over them, like Spotify. */
-::view-transition-group(tabbar),
-::view-transition-group(mini),
-::view-transition-group(player) {
-  z-index: 100;
-  animation: none;
-}
-::view-transition-old(.page-out) {
-  animation: page-out 160ms cubic-bezier(0.3, 0, 0.8, 0.15) both;
-}
-::view-transition-new(.page-in) {
-  animation: page-in 340ms cubic-bezier(0.05, 0.7, 0.1, 1) 60ms both;
-}
-@keyframes page-out {
-  to {
-    opacity: 0;
-    translate: -40px 0;
-  }
+/* a new page (components/PageTransition.tsx) */
+.page-in {
+  animation: page-in 160ms ease-out;
 }
 @keyframes page-in {
   from {
     opacity: 0;
-    translate: 56px 0;
-  }
-}
-.reduce-motion::view-transition-group(*),
-.reduce-motion::view-transition-old(*),
-.reduce-motion::view-transition-new(*) {
-  animation: none !important;
-}
-@media (prefers-reduced-motion: reduce) {
-  ::view-transition-group(*),
-  ::view-transition-old(*),
-  ::view-transition-new(*) {
-    animation: none !important;
   }
 }
 
 /* menus, sheets and dialogs grow in from where you tapped instead of popping */
 .pop-in {
-  animation: pop-in 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: pop-in 300ms cubic-bezier(0.25, 1.15, 0.4, 1) both;
   transform-origin: top right;
 }
 @keyframes pop-in {
   from {
     opacity: 0;
-    scale: 0.94;
-    translate: 0 -6px;
-  }
-}
-@media (max-width: 767px) {
-  .pop-in.sheet {
-    animation: sheet-in 300ms cubic-bezier(0.32, 0.72, 0, 1) both;
-  }
-}
-@keyframes sheet-in {
-  from {
-    translate: 0 110%;
+    scale: 0.6;
   }
 }
 dialog.ask[open] {
-  animation: pop-in 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
-  transform-origin: center;
+  animation: ask-in 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes ask-in {
+  from {
+    opacity: 0;
+    scale: 0.94;
+  }
 }
 dialog.ask[open]::backdrop {
   animation: fade-in 200ms ease both;
@@ -427,37 +519,19 @@ dialog.ask[open]::backdrop {
 }
 
 /* ── launch screen (components/Splash.tsx) ──
-   In the theme's own colours (paper background, ink logo + wordmark, rust accents). Every effect is
-   transform / opacity / blur on its own layer, so it runs on the GPU and stays smooth while the app
-   hydrates. It leaves when <Boot> sets html[data-ready] (after the sequence has played, ~2.5s). */
+   Always plays in full, even with Reduce Motion on (owner's choice: the opening is part of the brand). It leaves when
+   <Boot> sets html[data-ready], once the sequence below has played. */
 .splash {
   position: fixed;
   inset: 0;
   z-index: 200;
-  display: grid;
-  place-items: center;
-  background: var(--paper);
-  color: var(--ink);
+  overflow: hidden;
+  /* Android's own launch screen colour (mimo_colors.xml). Not quite solid on purpose: behind a solid one the phone skips
+     drawing Home, and would draw it all for the first time in the middle of the exit animation. */
+  background: rgb(11 13 17 / 0.996);
+  color: #fff;
   /* safety net: if JavaScript never marks the app ready, don't trap the user behind the logo */
   animation: splash-out 350ms ease 7s forwards;
-}
-/* View transitions are drawn above the whole page, so while the launch screen shows it gets its own
-   transition layer pinned on top: nothing can slide over it. */
-html:not([data-ready]) .splash {
-  view-transition-name: splash;
-}
-::view-transition-group(splash) {
-  z-index: 1000;
-  animation: none;
-}
-::view-transition-old(splash) {
-  display: none;
-}
-::view-transition-new(splash) {
-  animation: none;
-}
-html[data-ready] .splash {
-  animation: splash-out 420ms ease forwards;
 }
 @keyframes splash-out {
   to {
@@ -465,224 +539,168 @@ html[data-ready] .splash {
     visibility: hidden;
   }
 }
-.splash-content {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+/* half of the 288dp Android gives a launch icon, so both frames are the same size in the same place */
+.splash-mark {
+  position: absolute;
+  left: calc(50% - 72px);
+  top: calc(50% - 72px);
+  width: 144px;
+  height: 144px;
+  will-change: transform;
 }
-html[data-ready] .splash-content {
-  animation: splash-content-out 420ms cubic-bezier(0.4, 0, 1, 1) forwards;
-}
-@keyframes splash-content-out {
-  to {
-    scale: 1.08;
-  }
-}
-
-/* ── the mark ── */
-.splash-logo {
-  position: relative;
-  width: min(30vw, 120px);
-  aspect-ratio: 1;
-  margin-bottom: 24px;
-}
-.splash-pulse {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  animation: splash-breathe 1.8s ease-in-out 2.4s infinite;
-}
-@keyframes splash-breathe {
-  50% {
-    scale: 1.035;
-  }
-}
-.splash-layer {
+.splash-mark svg {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
+}
+/* the waves: each stretches in from its left end, then rides up and down a beat after the one above it */
+.splash-wave {
+  position: absolute;
+  inset: 0;
+  transform-origin: 24% 50%;
+  animation: splash-wave-in 760ms cubic-bezier(0.2, 0.8, 0.2, 1) calc(0.15s + var(--i) * 90ms) both;
   will-change: transform, opacity;
 }
-/* 1 · frame settles */
-.splash-frame {
-  animation: splash-frame-in 560ms cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-@keyframes splash-frame-in {
-  from {
-    opacity: 0;
-    scale: 0.82;
-  }
-}
-/* 2 · play button turns in */
-.splash-play {
-  transform-origin: 52% 50%;
-  animation: splash-play-in 560ms cubic-bezier(0.16, 1, 0.3, 1) 180ms both;
-}
-@keyframes splash-play-in {
-  from {
-    opacity: 0;
-    scale: 0.5;
-    rotate: -14deg;
-  }
-}
-/* 3 · the wave "M" sweeps across (page-coloured, so it reads as a cut-out) */
-.splash-wave {
-  fill: var(--paper);
-  transform-origin: 21.9% 50%; /* the wave's left end, on the play button's left edge */
-  animation: splash-wave-in 480ms cubic-bezier(0.65, 0, 0.35, 1) 550ms both;
+.splash-wave > svg {
+  animation: wave-ride 2.2s ease-in-out calc(0.5s + var(--i) * 130ms) infinite;
+  will-change: transform;
 }
 @keyframes splash-wave-in {
   from {
-    scale: 0 1;
+    opacity: 0;
+    transform: translateX(-9%) scaleX(0.05);
+  }
+  35% {
+    opacity: 1;
   }
 }
-/* 4 · warm glow blooms behind the mark */
+@keyframes wave-ride {
+  25% {
+    transform: translate(1.6%, -2.4%);
+  }
+  75% {
+    transform: translate(-1.6%, 2.4%);
+  }
+}
+/* the frame's outline travels outwards twice, like sound */
+.splash-echo {
+  position: absolute;
+  inset: 1.5%;
+  border-radius: 22.7%;
+  border: 1.5px solid rgb(255 255 255 / 0.7);
+  opacity: 0;
+  animation: splash-echo 1.3s cubic-bezier(0.15, 0.6, 0.3, 1) 0.45s;
+  will-change: transform, opacity;
+}
+@keyframes splash-echo {
+  from {
+    opacity: 0.5;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.7);
+  }
+}
 .splash-glow {
   position: absolute;
-  inset: -55%;
+  left: calc(50% - 288px);
+  top: calc(50% - 288px);
+  width: 576px;
+  height: 576px;
   border-radius: 50%;
-  background: radial-gradient(closest-side, color-mix(in oklab, var(--accent) 30%, transparent), transparent);
-  opacity: 0;
-  animation: splash-glow 1.4s ease-out 0.85s forwards;
+  background: radial-gradient(closest-side, rgb(196 210 235 / 0.2), transparent);
+  animation: splash-glow 1.6s cubic-bezier(0.2, 0.7, 0.2, 1) 0.2s both;
+  will-change: transform, opacity;
 }
 @keyframes splash-glow {
-  0% {
+  from {
     opacity: 0;
-    scale: 0.6;
-  }
-  40% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0.45;
-    scale: 1.1;
+    transform: scale(0.4);
   }
 }
-/* 7 · rust glint crosses the play button (slides under a fixed play-shaped mask) */
-.splash-glint-clip {
-  overflow: hidden;
-  mask-size: 100% 100%;
-  -webkit-mask-size: 100% 100%;
-}
-.splash-glint {
+/* the name rises out of its own baseline, letter by letter */
+.splash-text {
   position: absolute;
-  inset: 0;
-  background: linear-gradient(105deg, transparent 35%, color-mix(in oklab, var(--accent) 85%, white 15%) 50%, transparent 65%);
-  translate: -110% 0;
-  animation: splash-glint 850ms ease-in-out 1.8s forwards;
+  inset-inline: 0;
+  top: calc(50% + 104px);
+  text-align: center;
 }
-@keyframes splash-glint {
-  to {
-    translate: 110% 0;
-  }
-}
-
-/* ── 5 · M · I · M · O splash down one by one (Anton, like every page title), a ripple where each lands ── */
 .splash-word {
-  display: flex;
-  align-items: center;
-  font-size: clamp(56px, 15vw, 92px);
-  line-height: 0.95;
+  font-size: 44px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.04em;
 }
-/* …then the rust highlight pill stamps on, like "NEW THIS [WEEK]" */
-.splash-hl {
-  margin-left: 0.18em;
-  animation: splash-stamp 460ms cubic-bezier(0.16, 1, 0.3, 1) 1.5s both;
-}
-@keyframes splash-stamp {
-  from {
-    opacity: 0;
-    scale: 1.9;
-  }
-}
-.splash-letter {
-  position: relative;
+.splash-word > span {
   display: inline-block;
-  animation: splash-land 620ms cubic-bezier(0.16, 1, 0.3, 1) calc(1s + var(--i) * 110ms) both;
-  will-change: transform, opacity; /* own GPU layer from the start: no re-raster mid-animation */
+  overflow: hidden;
+  padding-inline: 0.03em; /* tight tracking would clip the letters' sides */
+  margin-inline: -0.03em;
 }
-@keyframes splash-land {
-  0% {
-    opacity: 0;
-    translate: 0 -60%;
-    scale: 1.5;
-  }
-  55% {
-    opacity: 1;
-  }
-  100% {
-    translate: 0 0;
-    scale: 1;
+.splash-word > span > span {
+  display: inline-block;
+  animation: splash-rise 640ms cubic-bezier(0.16, 1, 0.3, 1) calc(0.75s + var(--i) * 60ms) both;
+  will-change: transform;
+}
+@keyframes splash-rise {
+  from {
+    transform: translateY(105%);
   }
 }
-.splash-letter::after {
-  content: "";
-  position: absolute;
-  left: 50%;
-  bottom: -2px;
-  width: 120%;
-  height: 12px;
-  translate: -50% 0;
-  border-radius: 50%;
-  border: 2px solid var(--accent);
-  opacity: 0;
-  animation: splash-ripple 700ms cubic-bezier(0.2, 0, 0, 1) calc(1.2s + var(--i) * 110ms) forwards;
-}
-@keyframes splash-ripple {
-  0% {
-    opacity: 0.9;
-    scale: 0.3;
-  }
-  100% {
-    opacity: 0;
-    scale: 1.7;
-  }
-}
-
-/* ── 6 · the eyebrow types out above the headline (.eyebrow: rust mono caps) ── */
 .splash-tag {
-  margin-bottom: 10px;
-  font-size: 13px;
-  white-space: pre;
+  margin-top: 4px;
+  font-size: 15px;
+  opacity: 0.65;
+  animation: splash-tag 600ms ease 1.15s both;
 }
-.splash-tag > span {
-  display: inline-block;
-  animation: splash-type 300ms ease calc(0.85s + var(--i) * 26ms) both;
-}
-@keyframes splash-type {
+@keyframes splash-tag {
   from {
     opacity: 0;
-    translate: 0 6px;
   }
 }
+/* leaving: the words go first, then through the window into the app */
+/* its own name, not splash-out again: the browser would carry on the safety net's animation, already seconds in, and jump
+   straight to the end */
+html[data-ready] .splash {
+  animation: splash-leave 420ms ease 100ms forwards;
+}
+@keyframes splash-leave {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+html[data-ready] .splash-mark {
+  animation: splash-through 520ms cubic-bezier(0.6, 0, 0.85, 0.35) forwards;
+}
+/* no opacity here, and the glow and echoes stay behind: fading them as one group while they grow 7× would mean drawing a
+   picture 12,000 px wide. .splash itself does the fading, at the size of the screen. */
+@keyframes splash-through {
+  to {
+    transform: scale(7);
+  }
+}
+html[data-ready] .splash-echo {
+  display: none;
+}
+/* Android's launch screen is still up: wait on the first frame */
+html[data-hold] .splash,
+html[data-hold] .splash * {
+  animation-play-state: paused;
+}
+html[data-ready] .splash-text {
+  opacity: 0;
+  transition: opacity 140ms;
+}
 
-/* The launch screen always plays its full animation — even with Windows/macOS reduced motion or
-   Mimo's own Reduce Motion on (owner's choice: the opening is part of the brand). */
-
-/* ── logo: "live" while music plays (components/Logo.tsx) ──
-   the play button breathes, the wave "M" sways inside it; same 1.6s beat for both */
-.logo-play,
+/* ── logo: "live" while music plays (components/Logo.tsx): the waves ripple, each a beat after the one above ── */
 .logo-wave {
   transform-box: view-box;
-  transform-origin: 50% 50%;
-}
-.logo-live .logo-play {
-  animation: logo-breathe 1.6s ease-in-out infinite;
 }
 .logo-live .logo-wave {
-  animation: logo-sway 1.6s ease-in-out infinite;
-}
-@keyframes logo-breathe {
-  50% {
-    scale: 1.06;
-  }
-}
-@keyframes logo-sway {
-  50% {
-    translate: 0 -12px;
-    scale: 1 1.18;
-  }
+  animation: wave-ride 1.6s ease-in-out calc(var(--i) * 100ms) infinite;
 }
 
 /* ── app in background (Android: screen off / another app on top; see lib/appState.ts) ──
@@ -690,7 +708,6 @@ html[data-ready] .splash-content {
    animations. Freeze the ones that loop forever so the CPU stays free for the audio. Only these few
    elements — a "*" rule here restyled the whole page at the moment the screen turned off/on, and that
    hitch starved the hidden player for a beat (a click in the audio). */
-html[data-bg] .logo-live .logo-play,
 html[data-bg] .logo-live .logo-wave,
 html[data-bg] .lyric-dots > span,
 html[data-bg] .animate-pulse {

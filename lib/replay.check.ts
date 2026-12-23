@@ -1,6 +1,6 @@
 // Run: npx tsx lib/replay.check.ts
 import assert from "node:assert";
-import { replay, type PlayLog } from "./replay";
+import { clock, dayDate, dayOf, heardSeconds, hm, listenedMinutes, rangeStart, replay, type PlayLog } from "./replay";
 import type { Track } from "./store";
 
 const t = (id: string, artist: string): Track => ({ id, title: `Song ${id}`, artist, artistId: "a", album: "", albumId: "", art: "", src: "", duration: 200, explicit: false });
@@ -13,10 +13,37 @@ assert.deepEqual(all.songs.map((s) => [s.track.id, s.n, s.minutes]), [["a", 3, 6
 assert.deepEqual(all.artists, [{ name: "Anirudh", n: 4, minutes: 6 }, { name: "Sai", n: 2, minutes: 1 }], "main artist only, featured names dropped");
 assert.equal(all.minutes, 7, "entries without seconds (older plays) add no minutes");
 
+assert.deepEqual(all.days, [[20, 2], [10, 2], [19, 1], [12, 1]], "biggest day first; a tie goes to the later day");
+assert.equal(dayOf(dayDate(20444).getTime() + 3_600_000), 20444, "a day number turns back into the same day");
+
 const week = replay(log, meta, 19);
 assert.equal(week.plays, 3);
 assert.deepEqual(week.songs.map((s) => [s.track.id, s.n]), [["a", 2], ["c", 1]], "only plays inside the period count");
 
 assert.deepEqual(replay([["b", 1], ["c", 2]], meta, 0).songs.map((s) => s.track.id), ["c", "b"], "a tie goes to the more recent play");
 assert.equal(replay([], meta, 0).plays, 0);
+
+const timed = replay([["a", 10, 60, 21], ["b", 10, 60, 21], ["c", 11, 60, 8], ["a", 12, 60]], meta, 0);
+assert.deepEqual([timed.hours[21], timed.hours[8], timed.hours.reduce((x, y) => x + y)], [2, 1, 3], "plays without an hour aren't guessed");
+assert.deepEqual([0, 9, 12, 21].map(clock), ["12 AM", "9 AM", "12 PM", "9 PM"]);
+
+// calendar periods (Account's month = Replay's "This month")
+const sun = new Date(2026, 10, 22, 14, 0); // Sunday 22 Nov 2026
+assert.equal(rangeStart("week", sun), dayOf(new Date(2026, 10, 16).getTime()), "week starts Monday 16 Nov");
+assert.equal(rangeStart("week", new Date(2026, 10, 16, 9)), dayOf(new Date(2026, 10, 16).getTime()), "on a Monday: that same day");
+assert.equal(rangeStart("month", sun), dayOf(new Date(2026, 10, 1).getTime()));
+assert.equal(rangeStart("year", sun), dayOf(new Date(2026, 0, 1).getTime()));
+assert.equal(rangeStart("all", sun), 0);
+
+const listening = { "2025-12": { seconds: 600 }, "2026-10": { seconds: 1200 }, "2026-11": { seconds: 25814 } };
+assert.equal(heardSeconds(listening, "month", sun), 25814, "same number Account shows for November");
+assert.equal(heardSeconds(listening, "year", sun), 27014);
+assert.equal(heardSeconds(listening, "all", sun), 27614);
+assert.equal(heardSeconds(listening, "week", sun), null, "no daily totals: the play log is used");
+assert.equal(heardSeconds({}, "month", sun), 0);
+assert.equal(listenedMinutes({ minutes: 7 }, 600), 10);
+assert.equal(listenedMinutes({ minutes: 7 }, null), 7);
+assert.equal(hm(45), "45 min");
+assert.equal(hm(448), "7h 28m");
+assert.equal(hm(120), "2h");
 console.log("replay ok");
